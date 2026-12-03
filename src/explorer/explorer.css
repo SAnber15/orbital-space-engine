@@ -574,3 +574,87 @@ dd {
     min-height: 40px;
   }
 }
+
+.opening {
+  position: absolute;
+  inset: 0;
+}
+.explorer .opening canvas {
+  cursor: default;
+}
+.opening canvas:not([data-phase]) {
+  background: radial-gradient(
+    circle at center,
+    white 4px,
+    #658ce3 6px,
+    #050b18 24px,
+    black 70px
+  );
+}
+.opening-actions {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  right: var(--pad);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.opening-actions button {
+  padding: 0 17px;
+  font-size: 13px;
+  color: #e3e9f3;
+  border-color: #d3e6ff33;
+  background: #05081099;
+  backdrop-filter: none;
+}
+.opening-actions button:hover {
+  background: #253043;
+}
+.opening-status,
+.opening-alternative:not(:focus) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A compositor pulse keeps the seed breathing during main-thread shader setup. */
+.heartbeat {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  margin: auto;
+  width: 100px;
+  height: 100px;
+  background: radial-gradient(
+    circle,
+    white 3%,
+    #cce2ff9c 10%,
+    #7dafff28 28%,
+    transparent 69%
+  );
+  animation: heartbeat 0.84s ease-in-out infinite alternate;
+}
+@keyframes heartbeat {
+  from {
+    opacity: 0.26;
+    transform: scale(0.7);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.52);
+  }
+}
+.opening [data-phase="collapse"] + .heartbeat,
+.opening [data-phase="burst"] + .heartbeat,
+.opening [data-phase="done"] + .heartbeat {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .heartbeat {
+    display: none;
+  }
+}

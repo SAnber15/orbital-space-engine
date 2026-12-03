@@ -2,6 +2,12 @@
 
 The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebGL 2, Three.js and the configured image URLs. No React, router, service or game rules are required. The [explorer](../src/explorer/Explorer.tsx) is one host. A [browser test](../tests/explorer.spec.ts) uses an empty page, a fifth body and its own clock.
 
+## Optional startup sequence
+
+The explorer layers a temporary transparent 2D canvas over the real view. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
+
+The [defaults](../src/engine/intro.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
+
 ## Mount in another host
 
 This example assumes a module in `src/`, a sized canvas with `touch-action: none`, and the included `public/art` directory served at `/art`. For another project, build the [private local package](local-package.md) and import these symbols from `orbital-space-engine`. There is no registry publication. The package exposes the same public entry as [index.ts](../src/engine/index.ts).

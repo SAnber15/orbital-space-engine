@@ -5,6 +5,7 @@ import type { Target, Mode } from "../engine/navigation";
 import { system as defaultSystem } from "../engine/system";
 import { frost } from "../../examples/frost";
 import { bindInput } from "../engine/input";
+import { Opening, shouldOpen } from "./Opening";
 import { Icon } from "../Icon";
 
 const paths = {
@@ -72,7 +73,9 @@ export function Explorer() {
   const [hint, setHint] = useState(true);
   const [reduced, setReduced] = useState(() => preference().matches);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [loading, setLoading] = useState("Preparing optics");
+  const [progress, setProgress] = useState(0);
+  const [opening, setOpening] = useState(shouldOpen);
+  const finishOpening = useCallback(() => setOpening(false), []);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<SpaceEngine | null>(null);
   const markers = useRef(new Map<string, HTMLButtonElement>()),
@@ -81,9 +84,10 @@ export function Explorer() {
     altitude = useRef<HTMLSpanElement>(null),
     remaining = useRef<HTMLSpanElement>(null),
     bar = useRef<HTMLDivElement>(null);
-  const ready = status === "ready",
-    simple = status === "simple",
-    mount = ready || status === "loading";
+  const simple = status === "simple",
+    mount = status === "ready" || status === "loading",
+    showingOpening = mount && opening && !reduced && attempt === 0,
+    ready = status === "ready" && !showingOpening;
   const commit = useCallback((id: Target) => {
     const hash = id ? "#/world/" + id : "";
     if (location.hash !== hash)
@@ -154,18 +158,19 @@ export function Explorer() {
     history.replaceState(null, "", url);
     if (next === "loading") {
       setAttempt((n) => n + 1);
-      setLoading("Preparing optics");
+      setProgress(0);
     }
   }
   useEffect(() => {
     const media = preference();
-    const changed = () => setReduced(media.matches);
+    const changed = () => {
+      setReduced(media.matches);
+      if (media.matches) setOpening(false);
+    };
     media.addEventListener("change", changed);
     return () => media.removeEventListener("change", changed);
   }, []);
-  useEffect(() => {
-    engine.current?.setReduced(reduced);
-  }, [reduced, ready]);
+
   useEffect(() => {
     function restore() {
       const id = read();
@@ -218,8 +223,7 @@ export function Explorer() {
       const { SpaceEngine } = await import("../engine/engine");
       if (abort.signal.aborted) return;
       const e = await SpaceEngine.open(el, system, abort.signal, {
-        progress: (n, total) =>
-          setLoading("Loading maps · " + n + " / " + total),
+        progress: (n, total) => setProgress(n / total),
         frame: draw,
         arrived: commit,
         failed: fail,
@@ -233,14 +237,7 @@ export function Explorer() {
         e.resize(el.clientWidth, el.clientHeight, devicePixelRatio),
       );
       resize.observe(el);
-      const visibility = () => {
-        if (document.hidden) e.pause();
-        else {
-          e.invalidate();
-          e.play();
-        }
-      };
-      document.addEventListener("visibilitychange", visibility);
+
       const unbind = bindInput(
         el,
         e.nav,
@@ -254,7 +251,6 @@ export function Explorer() {
         },
       );
       release = () => {
-        document.removeEventListener("visibilitychange", visibility);
         resize.disconnect();
         unbind();
         e.dispose();
@@ -263,7 +259,6 @@ export function Explorer() {
       e.setReduced(preference().matches);
       e.snap(read());
       e.advance(0);
-      visibility();
       setStatus("ready");
     }
     start().catch(fail);
@@ -272,6 +267,23 @@ export function Explorer() {
       release?.();
     };
   }, [mount, attempt, commit, go, close]);
+  // Hold the first frame under the opening. Keep resize and hash changes
+  // visible without running the full planetary simulation behind a black sky.
+  useEffect(() => {
+    const e = engine.current;
+    if (status !== "ready" || !e) return;
+    const visibility = () => {
+      if (document.hidden) e.pause();
+      else {
+        e.setReduced(reduced || showingOpening);
+        e.invalidate();
+        e.play();
+      }
+    };
+    visibility();
+    document.addEventListener("visibilitychange", visibility);
+    return () => document.removeEventListener("visibilitychange", visibility);
+  }, [status, reduced, showingOpening]);
   useEffect(() => {
     engine.current?.invalidate();
   }, [ready, active, travel, dialog, labels, hidden, mode]);
@@ -282,7 +294,8 @@ export function Explorer() {
   }, [dialog]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey || dialog) return;
+      if ((!ready && !simple) || e.ctrlKey || e.metaKey || e.altKey || dialog)
+        return;
       const nav = engine.current?.nav;
       const k = e.key.toLowerCase();
       if (k === "escape") {
@@ -351,7 +364,7 @@ export function Explorer() {
   return (
     <main
       className={"explorer" + (hidden ? " quiet" : "")}
-      data-state={status}
+      data-state={showingOpening ? "opening" : status}
       data-view={low ? "low" : mode}
       data-location={active ?? "home"}
       data-flight={travel ? (travel.target ?? "home") : undefined}
@@ -360,6 +373,7 @@ export function Explorer() {
         <canvas
           ref={canvas}
           key={attempt}
+          inert={!ready}
           tabIndex={0}
           role="img"
           aria-label="Space view. Drag or use arrow keys to look around. Press D for destinations."
@@ -387,7 +401,7 @@ export function Explorer() {
               <span>{b.name}</span>
             </button>
           ))}
-      {!hidden && (
+      {!hidden && (ready || simple) && (
         <header>
           <button
             className="brand"
@@ -451,11 +465,23 @@ export function Explorer() {
           <Glyph name="compass" />
         </button>
       )}
-      {!ready && !simple && (
+      {showingOpening && (
+        <Opening
+          ready={status === "ready"}
+          progress={progress}
+          finish={finishOpening}
+          simple={() => switchView("simple")}
+        />
+      )}
+      {!showingOpening && !ready && !simple && (
         <section className="loading">
           <div className="seed" />
           <h1 aria-live="polite">
-            {status === "failed" ? "3D view unavailable" : loading}
+            {status === "failed"
+              ? "3D view unavailable"
+              : progress === 1
+                ? "Preparing the first view…"
+                : "Opening the star system…"}
           </h1>
           {status === "failed" && (
             <button onClick={() => switchView("loading")}>Retry 3D</button>

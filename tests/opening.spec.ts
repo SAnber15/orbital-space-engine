@@ -1,0 +1,157 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const state = (p: Page, value: string) =>
+  expect(p.locator("main")).toHaveAttribute("data-state", value, {
+    timeout: 25000,
+  });
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+async function holdMap(p: Page) {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await p.route(
+    "**/art/ice.webp",
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  return release;
+}
+
+test("a slow deep link stays animated, then reveals the requested live orbit", async ({
+  page: p,
+}) => {
+  const release = await holdMap(p);
+  await p.goto("/#/world/lyra");
+  const overlay = p.locator(".opening canvas");
+  await expect(overlay).toHaveAttribute("data-phase", "hold");
+  await expect(button(p, "Simple view")).toBeVisible();
+  await expect(button(p, "Destinations")).toHaveCount(0);
+  await p.keyboard.press("d");
+  await p.keyboard.press("Home");
+  await expect(p.locator("dialog")).not.toBeVisible();
+  await expect(p).toHaveURL(/#\/world\/lyra$/);
+  const before = await overlay.screenshot();
+  await p.waitForTimeout(230);
+  expect(before.equals(await overlay.screenshot())).toBe(false);
+  release();
+  await p.waitForFunction(
+    () => document.querySelector('[data-phase="burst"]') !== null,
+    undefined,
+    { timeout: 25000 },
+  );
+  await state(p, "ready");
+  await expect(overlay).toHaveCount(0);
+  await expect(p.getByRole("heading", { name: "Lyra" })).toBeVisible();
+  await button(p, "Destinations").click();
+  await button(p, "Visit Ember").click();
+  await button(p, "Skip").click();
+  await expect(p).toHaveURL(/#\/world\/ember$/);
+  await state(p, "ready");
+});
+
+test("touch Skip during loading still waits for a valid frame and allows fallback", async ({
+  browser,
+  baseURL,
+}) => {
+  const p = await browser.newPage({
+    baseURL,
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  try {
+    const release = await holdMap(p);
+    await p.goto("/#/world/aster");
+    await button(p, "Skip").tap();
+    await state(p, "loading");
+    await expect(p.locator(".opening")).toHaveCount(0);
+    await button(p, "Simple view").tap();
+    release();
+    await state(p, "simple");
+    await expect(p.locator("canvas")).toHaveCount(0);
+    await expect(p.getByRole("heading", { name: "Aster" })).toBeVisible();
+  } finally {
+    await p.close();
+  }
+});
+
+test("keyboard Skip after the first draw preserves the deep link and reload replays", async ({
+  page: p,
+}) => {
+  await p.goto("/#/world/halo");
+  await expect(p.getByRole("status")).toHaveText("Entering the star system", {
+    timeout: 20000,
+  });
+  await p.keyboard.press("Escape");
+  await state(p, "ready");
+  await expect(p).toHaveURL(/#\/world\/halo$/);
+  await p.reload();
+  await state(p, "opening");
+  await p.keyboard.press("s");
+  await state(p, "ready");
+  await expect(p).toHaveURL(/#\/world\/halo$/);
+});
+
+test("enabling reduced motion mid-load removes the opening permanently for this visit", async ({
+  page: p,
+}) => {
+  const release = await holdMap(p);
+  await p.goto("/");
+  await state(p, "opening");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await state(p, "loading");
+  await p.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(p.locator(".opening")).toHaveCount(0);
+  release();
+  await state(p, "ready");
+});
+
+test("failure during a prolonged wait goes directly to recovery", async ({
+  page: p,
+}) => {
+  let reject!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    reject = resolve;
+  });
+  await p.route("**/art/ice.webp", async (route) => {
+    await wait;
+    await route.abort();
+  });
+  await p.goto("/");
+  await expect(p.locator(".opening canvas")).toHaveAttribute(
+    "data-phase",
+    "hold",
+  );
+  reject();
+  await state(p, "failed");
+  await expect(button(p, "Retry 3D")).toBeVisible();
+  await expect(p.locator(".opening")).toHaveCount(0);
+  await button(p, "Simple view").click();
+  await state(p, "simple");
+});
+
+test("a missing effect canvas leaves the independent 3D view usable", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+      value: function (this: HTMLCanvasElement, ...args: unknown[]) {
+        if (this.closest(".opening") && args[0] === "2d") return null;
+        return Reflect.apply(original, this, args);
+      },
+    });
+  });
+  const release = await holdMap(p);
+  await p.goto("/");
+  await state(p, "loading");
+  await expect(button(p, "Simple view")).toBeVisible();
+  release();
+  await state(p, "ready");
+  await expect(button(p, "Destinations")).toBeVisible();
+});

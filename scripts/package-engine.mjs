@@ -9,6 +9,7 @@ const manifest = {
   type: "module",
   exports: {
     ".": { types: "./index.d.ts", import: "./index.js" },
+    "./intro": { types: "./intro.d.ts", import: "./intro.js" },
     "./art/*": "./art/*",
   },
   peerDependencies: { three: root.dependencies.three },

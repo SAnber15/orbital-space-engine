@@ -2,11 +2,17 @@
 // Every browser request is fulfilled from disk. No app, Vite or server.
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const browser = await chromium.launch({
   channel: process.env.PW_CHANNEL || undefined,
 });
 try {
+  const manifest = JSON.parse(
+    await readFile("dist-engine/package.json", "utf8"),
+  );
+  const opening = manifest.exports["./intro"];
+  await readFile(resolve("dist-engine", opening.types));
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -22,7 +28,7 @@ try {
         contentType: "text/html",
         body: `<!doctype html>
       <link rel="icon" href="data:,">
-      <script type="importmap">{"imports":{"orbital-space-engine":"/index.js","three":"/three/three.module.js"}}</script>
+      <script type="importmap">{"imports":{"orbital-space-engine":"/index.js","orbital-space-engine/intro":"/${opening.import.slice(2)}","three":"/three/three.module.js"}}</script>
       <canvas style="width:480px;height:320px"></canvas>`,
       });
     if (
@@ -37,6 +43,19 @@ try {
     return route.fulfill({ path: resolve(path) });
   });
   await page.goto(host);
+  await page.evaluate(async () => {
+    const { playBigBang } = await import("orbital-space-engine/intro");
+    const overlay = document.createElement("canvas");
+    document.body.append(overlay);
+    await new Promise((resolve) => {
+      const effect = playBigBang(overlay, {
+        minimumDuration: 0,
+        onFinish: resolve,
+      });
+      effect.update(1, true);
+    });
+    overlay.remove();
+  });
   const readings = await page.evaluate(async () => {
     const { SpaceEngine, system } = await import("orbital-space-engine");
     const canvas = document.querySelector("canvas");

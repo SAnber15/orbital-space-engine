@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#050811" />
+    <meta name="theme-color" content="#000000" />
     <meta
       name="description"
       content="Explore a three-dimensional star system. Look around, fly between planets and inspect their surfaces from orbit."
@@ -13,7 +13,7 @@
     <style>
       body {
         margin: 0;
-        background: #050811;
+        background: #000000;
         color: white;
         font-family: system-ui, sans-serif;
       }
@@ -24,27 +24,26 @@
         min-height: 100svh;
       }
       .seed {
-        width: 34px;
-        height: 34px;
+        width: 10px;
+        height: 10px;
         border-radius: 50%;
-        background: #040510;
-        border: 2px solid #fff;
+        background: white;
         box-shadow:
-          0 0 10px #fff,
-          0 0 32px #86ceff,
-          0 0 80px #5f76ff;
-        animation: pulse 1.45s ease-in-out infinite alternate;
+          0 0 7px 2px white,
+          0 0 23px 5px #739eff,
+          0 0 60px 9px #416dbe66;
+      }
+      .first .seed {
+        animation: pulse 0.8s ease-in-out infinite alternate;
       }
       @keyframes pulse {
         to {
-          box-shadow:
-            0 0 16px white,
-            0 0 48px #a8efff,
-            0 0 120px #676bff;
+          transform: scale(1.32);
+          opacity: 0.82;
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        .seed {
+        .first .seed {
           animation: none;
         }
       }
@@ -52,9 +51,8 @@
   </head>
   <body>
     <div id="root">
-      <main class="first">
+      <main class="first" aria-label="Opening the star system">
         <div class="seed"></div>
-        <p role="status">Opening the star system…</p>
         <noscript
           >Enable JavaScript for the interactive map or its simple
           view.</noscript
