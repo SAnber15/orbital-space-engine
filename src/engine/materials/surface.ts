@@ -193,6 +193,10 @@ export const globe =
     l=rotatePole(l,spin);
     v=rotatePole(v,spin);
     vec2 uv=longitudeLatitude(n);
+    #ifdef ICE
+      // Break up long baked lines with continuous lateral displacement.
+      uv+=vec2(.006,.003)*(grain(n,32.)+.33*grain(n,91.)+.09*grain(n,281.));
+    #endif
     vec3 albedo=pow(sampleMap(terrainMap,uv),vec3(2.2));
     vec3 surface;
     #ifdef OCEAN
@@ -215,7 +219,7 @@ export const globe =
       haze*=.17+.83*lit;
     #else
       #ifdef ICE
-        const float strength=2.1;
+        const float strength=1.4;
       #else
         const float strength=3.1;
       #endif
@@ -232,6 +236,30 @@ export const globe =
       pits=mix(pits,sampleMap(detailMap,tiled(polar,vec2(41.,39.))).b-.48,cap);
       dust=mix(dust,grain(n,830.),cap);
       float height=.0011*ridges+.00022*pits+.000055*dust+.000038*grit;
+      #ifdef ICE
+        // Sheared ice plates. Trace two fault families in object space so
+        // they can cross the poles. Weathering interrupts each paired rim.
+        vec3 q=n+.012*vec3(grain(n,19.),grain(n.yzx,23.),grain(n.zxy,31.));
+        float weather=grain(q,43.)+.32*grain(n,182.);
+        float shear=weather+.21*grain(n,416.)+.11*grit;
+        float a=dot(q,vec3(4.,7.,-3.))+.23*grain(q,15.)+.042*shear;
+        float b=dot(q,vec3(-9.,3.,12.))+.31*grain(q,22.)+.084*shear;
+        float fault=min(abs(fract(a)-.5),abs(fract(b)-.5)*.56);
+        float footprint=max(length(dFdx(n)),length(dFdy(n)));
+        float width=.0045+.002*weather;
+        float aa=max(.002,footprint*11.);
+        float intact=smoothstep(-.19,.18,weather+.34*grain(n,93.)+.18*grit)
+                    *(1.-smoothstep(.001,.005,footprint));
+        float fissure=(1.-smoothstep(0.,width+aa,fault))*intact;
+        float rim=(1.-smoothstep(0.,width+aa,abs(fault-width*1.7)))*intact;
+        float frost=smoothstep(-.3,.35,grain(q,7.)+.55*weather+.15*grit);
+        albedo=mix(albedo,vec3(.52,.68,.75),.40*frost);
+        albedo=mix(albedo,vec3(.009,.042,.08),.92*fissure);
+        albedo+=vec3(.14,.16,.18)*rim;
+        // Average unresolved relief at grazing angles to reduce sparkling.
+        height*=.42*(1.-smoothstep(.0006,.0035,footprint));
+        height+=.000022*rim-.000025*fissure;
+      #endif
       normal=perturb(n,normal,height);
       albedo*=clamp(1.+.95*ridges+.63*pits+.45*dust+.24*grit,.25,1.75);
       #ifndef ICE
@@ -244,8 +272,9 @@ export const globe =
       float regolith=incidence/max(.24,incidence+mu);
       surface=albedo*(fill+direct*mix(incidence,regolith,.46));
       #ifdef ICE
-        float sheen=pow(max(0.,dot(normal,normalize(l+v))),42.);
-        surface+=direct*(.035+.27*pow(1.-mu,4.))*sheen;
+        float sheen=pow(max(0.,dot(normal,normalize(l+v))),mix(54.,18.,frost));
+        surface+=direct*(.035+.24*pow(1.-mu,4.))*sheen*(1.-.7*frost);
+        surface+=vec3(.025,.095,.14)*direct*rim*max(0.,day);
       #endif
     #endif
     gl_FragColor=vec4(display(surface*transmission+haze),1.);
