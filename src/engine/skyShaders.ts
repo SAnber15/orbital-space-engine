@@ -57,6 +57,7 @@ export const fieldFragment = /* glsl */ `
 export const starVertex = /* glsl */ `
   attribute vec2 photometry;
   uniform float starSpread;
+  uniform bool starTrails;
   uniform vec2 resolution;
   uniform vec3 lightDirection;
   uniform float visibility, exposure, skyLight;
@@ -64,6 +65,7 @@ export const starVertex = /* glsl */ `
   varying vec3 tint;
   varying float spread;
   varying float magnitude;
+  varying vec3 trail;
   void main(){
     vec4 clip = projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
     // Move the actual catalogue. Temperature gives each star a fixed,
@@ -80,6 +82,22 @@ export const starVertex = /* glsl */ `
     magnitude *= smoothstep(.01,.25,travel)*(1.+1.4*(1.-travel));
     spread = clamp(resolution.y/1000.,.85,1.8);
     gl_PointSize = ceil(3.+spread*(2.5+3.*m+20.*smoothstep(1.8,3.5,m)));
+    // Extend a sparse subset of actual stars toward the release point.
+    // Keep the whole stroke at sky depth, including its bright leading tip.
+    trail = vec3(0.);
+    if(starTrails && clip.w>0. && fract(temperature*137.5)<.024){
+      vec2 radial = center-.5*resolution;
+      float distance = length(radial);
+      float strength = smoothstep(.025,.22,starSpread)*(1.-smoothstep(.48,.96,starSpread));
+      float len = min(64.*spread,distance*.14*(1.-starSpread)*(.55+fract(m*71.)));
+      if(len>1. && strength>0.){
+        vec2 tail = radial/max(1.,distance)*len;
+        trail = vec3(tail/spread,strength*(.25+.55*fract(m*31.)));
+        // Center the sprite halfway down the stroke to avoid clipping the tail.
+        gl_Position.xy -= tail/resolution*clip.w;
+        gl_PointSize += ceil(max(abs(tail.x),abs(tail.y)));
+      }
+    }
   }
 `;
 
@@ -88,6 +106,7 @@ export const starFragment = /* glsl */ `
   varying vec3 tint;
   varying float spread;
   varying float magnitude;
+  varying vec3 trail;
   void main(){
     // Continuous centre coordinates prevent one-pixel snapping during pans.
     vec2 q = (gl_FragCoord.xy-center)/spread;
@@ -100,7 +119,14 @@ export const starFragment = /* glsl */ `
       float a = min(abs(q.x),abs(q.y));
       spike = smoothstep(1.8,3.5,m)*.064*exp(-a*3.-sqrt(r2)*.23);
     }
-    gl_FragColor = vec4(tint*m*(core+halo+spike),1.);
+    vec3 light = tint*m*(core+halo+spike);
+    if(trail.z>0.){
+      float along = clamp(-dot(q,trail.xy)/dot(trail.xy,trail.xy),0.,1.);
+      vec2 delta = q+along*trail.xy;
+      float line = exp(-dot(delta,delta)*2.3)*(1.-smoothstep(.05,1.,along));
+      light += mix(tint,vec3(.78,.88,1.),.65)*trail.z*line;
+    }
+    gl_FragColor = vec4(light,1.);
   }
 `;
 

@@ -4,7 +4,7 @@ The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebG
 
 ## Optional startup sequence
 
-The explorer draws the initial point and outgoing light trails on a temporary transparent canvas. During release, the same clock drives the real 3D renderer. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
+The explorer draws the initial point, inward spiral and flash on a temporary transparent canvas. The outgoing streaks belong to the stars in the 3D sky. Planet surfaces block them and translucent rings filter them. The lighter presentation omits outgoing streaks because it has no separate depth information. During release, the same clock drives the real 3D renderer. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
 
 The [defaults](../src/engine/openingSettings.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
 

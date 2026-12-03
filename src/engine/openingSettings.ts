@@ -6,6 +6,7 @@ export const openingDefaults = {
   expansionDuration: 3,
   explosionIntensity: 1,
   starExpansionSpeed: 1.5,
+  starTrails: true,
   planetExpansionSpeed: 1,
   cameraMovement: true,
   allowSkip: true,

@@ -1,7 +1,7 @@
 {
   "name": "orbital-space-explorer",
   "private": true,
-  "version": "5.0.0-preview.2",
+  "version": "5.0.0-preview.3",
   "type": "module",
   "engines": {
     "node": "^22.13.0 || >=24",

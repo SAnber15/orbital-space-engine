@@ -130,8 +130,8 @@ try {
       // Verify actual pixels in the packaged renderer, including an exact
       // return to the original shot after interrupting an intermediate draw.
       const gl = canvas.getContext("webgl2");
-      function pixels(progress) {
-        engine.setExpansion(progress);
+      function pixels(progress, starTrails = true) {
+        engine.setExpansion(progress, { starTrails });
         engine.advance(0);
         const data = new Uint8Array(canvas.width * canvas.height * 4);
         gl.readPixels(
@@ -152,6 +152,51 @@ try {
         throw Error("Expansion changed the settled view");
       if (!middle.some((v, i) => v !== before[i]))
         throw Error("Expansion did not move the rendered system");
+      // The orbit is centered on an opaque sphere. Compare exactly the
+      // same shot with trails on/off, then remove the sphere to prove that
+      // trails really do cross the sampled area behind its silhouette.
+      const stone = engine.scene.getObjectByName("stone");
+      let radius = 0;
+      engine.scene.onBeforeRender = (_renderer, _scene, camera) => {
+        const distance = stone.position.distanceTo(camera.position);
+        radius =
+          (0.9 *
+            canvas.height *
+            camera.projectionMatrix.elements[5] *
+            stone.scale.x) /
+          (2 * distance);
+      };
+      function trailPixels() {
+        const off = pixels(0.25, false),
+          on = pixels(0.25, true);
+        let inside = 0,
+          outside = 0;
+        for (let y = 0; y < canvas.height; y++)
+          for (let x = 0; x < canvas.width; x++) {
+            const i = 4 * (y * canvas.width + x);
+            if (
+              off[i] === on[i] &&
+              off[i + 1] === on[i + 1] &&
+              off[i + 2] === on[i + 2]
+            )
+              continue;
+            if (
+              Math.hypot(
+                x + 0.5 - canvas.width / 2,
+                y + 0.5 - canvas.height / 2,
+              ) < radius
+            )
+              inside++;
+            else outside++;
+          }
+        return { inside, outside };
+      }
+      const covered = trailPixels();
+      stone.visible = false;
+      const uncovered = trailPixels();
+      stone.visible = true;
+      engine.scene.onBeforeRender = () => {};
+      engine.setExpansion(1);
       window.requestAnimationFrame = (callback) => {
         step = callback;
         return 1;
@@ -173,6 +218,8 @@ try {
         width,
         picked,
         staticWidth: canvas.width,
+        covered,
+        uncovered,
       };
     } finally {
       window.requestAnimationFrame = original;
@@ -180,6 +227,11 @@ try {
     }
   });
   assert.deepEqual(errors, []);
+  assert.equal(readings.covered.inside, 0);
+  assert.ok(
+    readings.covered.outside > 0 && readings.uncovered.inside > 0,
+    JSON.stringify(readings),
+  );
   assert.equal(readings.width, 240);
   assert.equal(readings.picked, "stone");
   assert.equal(readings.staticWidth, 480);

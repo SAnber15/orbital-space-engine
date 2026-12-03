@@ -22,6 +22,8 @@ import {
   starVertex,
 } from "./skyShaders.js";
 
+import { openingDefaults } from "./openingSettings.js";
+
 // Longitude and latitude in the authored sky map. The same rotation places
 // its resolved foreground stars, so the band remains coherent through a pan.
 const galactic = new Matrix3().setFromMatrix4(
@@ -81,6 +83,7 @@ export function createSky(field: Texture, sun: Vector3) {
     exposure: { value: 1 },
     skySpread: { value: 1 },
     starSpread: { value: 1 },
+    starTrails: { value: false },
     skyLight: { value: 1 },
     resolution: { value: new Vector2(1, 1) },
   };
@@ -141,10 +144,12 @@ export function createSky(field: Texture, sun: Vector3) {
       skySpread = 1,
       starSpread = 1,
       light = 1,
+      starTrails = openingDefaults.starTrails,
     ) {
       uniforms.skySpread.value = Math.max(0.001, skySpread);
       uniforms.starSpread.value = Math.max(0.001, starSpread);
       uniforms.skyLight.value = light;
+      uniforms.starTrails.value = starTrails && starSpread < 0.96;
       uniforms.exposure.value = exposure;
       uniforms.visibility.value = Math.max(0, Math.min(1, visibility));
       lens.visible =

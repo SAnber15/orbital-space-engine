@@ -98,39 +98,34 @@ export function createLightField(ctx: CanvasRenderingContext2D, intensity = 1) {
     const blast = phase === "burst";
     // The flash is short. Most of the expansion belongs to the 3D objects.
     const expansion = 1 - (1 - b) ** 3;
-    const front = extent * 1.9 * expansion;
-    const tail = (1 - b) ** 3;
+
     const beat = t * (0.12 + 0.09 * q) + 0.09 * held;
     ctx.lineCap = "round";
-    for (const p of matter) {
-      const u = (p.offset + beat * p.speed) % 1;
-      const alpha = blast
-        ? (1 - fade(0.05, 0.55, b)) * (0.32 + p.offset)
-        : fade(0.1, 0.93, q - p.depth * 0.32 + extra * 0.15) *
+    // Only the inward spiral belongs on the overlay. Outgoing trails live
+    // in the depth-tested star field, behind the moving planets.
+    if (!blast)
+      for (const p of matter) {
+        const u = (p.offset + beat * p.speed) % 1;
+        const alpha =
+          fade(0.1, 0.93, q - p.depth * 0.32 + extra * 0.15) *
           fade(0, 0.24, u) *
           fade(1, 0.88, u);
-      if (alpha < 0.014) continue;
-      // A few loose streams spiral into the point. Project each trail along
-      // its own curved path so its head and tail move together at any FPS.
-      const arm = Math.floor((p.angle * 5) / tau);
-      const start =
-        (arm * tau) / 5 + 0.85 * Math.sin(p.angle * 5) * p.depth + beat;
-      const radius = unit * (0.22 + 0.24 * p.depth) * pinch;
-      const r = blast
-        ? front * (0.05 + 1.65 * p.depth ** 2)
-        : radius * (1 - u) ** 1.55;
-      const angle = blast ? p.angle : start + 4.7 * u ** 2;
-      const x = Math.cos(angle) * r,
-        y = Math.sin(angle) * r;
-      ctx.globalAlpha = Math.min(1, alpha * (0.22 + p.size * 0.48));
-      ctx.strokeStyle = p.warm ? "#fff1d5" : "#d1e5ff";
-      ctx.lineWidth = p.size;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      if (blast) {
-        const length = r * (0.17 * tail + 0.002) * p.speed;
-        ctx.lineTo(x - length * Math.cos(angle), y - length * Math.sin(angle));
-      } else {
+        if (alpha < 0.014) continue;
+        // A few loose streams spiral into the point. Project each trail along
+        // its own curved path so its head and tail move together at any FPS.
+        const arm = Math.floor((p.angle * 5) / tau);
+        const start =
+          (arm * tau) / 5 + 0.85 * Math.sin(p.angle * 5) * p.depth + beat;
+        const radius = unit * (0.22 + 0.24 * p.depth) * pinch;
+        const r = radius * (1 - u) ** 1.55;
+        const angle = start + 4.7 * u ** 2;
+        const x = Math.cos(angle) * r,
+          y = Math.sin(angle) * r;
+        ctx.globalAlpha = Math.min(1, alpha * (0.22 + p.size * 0.48));
+        ctx.strokeStyle = p.warm ? "#fff1d5" : "#d1e5ff";
+        ctx.lineWidth = p.size;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
         const v = Math.max(
           0,
           u - (0.002 + 0.039 * u * energy * p.size) * p.speed,
@@ -138,13 +133,12 @@ export function createLightField(ctx: CanvasRenderingContext2D, intensity = 1) {
         const end = start + 4.7 * v ** 2,
           distance = radius * (1 - v) ** 1.55;
         ctx.lineTo(Math.cos(end) * distance, Math.sin(end) * distance);
+        ctx.stroke();
+        if (p.size > 1.15) {
+          ctx.globalAlpha *= 0.55;
+          ctx.drawImage(ice, x - 6, y - 6, 12, 12);
+        }
       }
-      ctx.stroke();
-      if (p.size > 1.15) {
-        ctx.globalAlpha *= 0.55;
-        ctx.drawImage(ice, x - 6, y - 6, 12, 12);
-      }
-    }
     const core = blast
       ? unit * (0.038 + 0.22 * expansion) * Math.exp(-b * 10)
       : Math.max(4, unit * 0.005) * (0.52 + 0.48 * power) * pinch;

@@ -9,6 +9,7 @@ import { openingDefaults } from "./openingSettings.js";
 
 export type ExpansionOptions = {
   starExpansionSpeed?: number;
+  starTrails?: boolean;
   planetExpansionSpeed?: number;
   cameraMovement?: boolean;
   // Optional additional groups, directly under engine.scene, with their

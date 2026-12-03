@@ -66,6 +66,7 @@ Remove the overlay in `dismissOverlay`. For Skip, call `opening.dispose()` and d
 | `minimumDuration` | 5 | Minimum buildup in seconds before the readiness check releases the shot |
 | `expansionDuration` | 3 | Seconds for the system to spread and settle after contraction |
 | `explosionIntensity` | 1 | Flash and flare brightness |
+| `starTrails` | true | Draw short streaks behind foreground objects during expansion |
 | `starExpansionSpeed` | 1.5 | How early the stars and sky settle |
 | `planetExpansionSpeed` | 1 | How early body groups settle |
 | `cameraMovement` | true | Move the camera forward into its final pose |

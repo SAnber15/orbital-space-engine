@@ -320,7 +320,15 @@ export class SpaceEngine {
     );
     const exposure = skyExposure(camera, this.sun, visible, this.system.bodies);
     const render = (sky = 1, stars = 1, light = 1) => {
-      this.sky.update(camera, exposure, visible, sky, stars, light);
+      this.sky.update(
+        camera,
+        exposure,
+        visible,
+        sky,
+        stars,
+        light,
+        this.expansion?.options.starTrails,
+      );
       for (const planet of this.planets.values())
         planet.update(
           this.time,
