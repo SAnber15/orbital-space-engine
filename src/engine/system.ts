@@ -1,3 +1,4 @@
+import { hasRings, validateFeatures, type PlanetFeatures } from "./features.js";
 // One scene unit is 1,000 km. Positions are fixed in a common right-handed
 // frame. Distances are compressed for the fictional system, never per shot.
 export type Triple = [number, number, number];
@@ -6,6 +7,7 @@ export type Body = {
   id: string;
   name: string;
   surface: Surface;
+  features?: PlanetFeatures;
   maps?: { terrain: string; detail: string; thumbnail?: string };
   center: Triple;
   radius: number;
@@ -30,6 +32,7 @@ export const system: System = {
     {
       id: "aster",
       name: "Aster",
+      features: { clouds: { coverage: 0.55, density: 1, height: 0.004 } },
       surface: "ocean",
       center: [-2.79, -6.32, -2.53],
       radius: 6.371,
@@ -38,6 +41,7 @@ export const system: System = {
     {
       id: "halo",
       name: "Halo",
+      features: { rings: { debris: true } },
       surface: "ringed",
       center: [114, 33, -310],
       radius: 51,
@@ -46,6 +50,7 @@ export const system: System = {
     {
       id: "ember",
       name: "Ember",
+      features: { relief: 1.25 },
       surface: "ember",
       center: [-8.6, 10.7, -65],
       radius: 3.39,
@@ -61,8 +66,7 @@ export const system: System = {
     },
   ],
 };
-export const clearance = (b: Body) =>
-  b.radius * (b.surface === "ringed" ? 1.87 : 1.085);
+export const clearance = (b: Body) => b.radius * (hasRings(b) ? 1.87 : 1.052);
 export function validateSystem(s: System) {
   const ids = new Set<string>();
   const vector = (v: Triple) => v.length === 3 && v.every(Number.isFinite);
@@ -89,6 +93,7 @@ export function validateSystem(s: System) {
       b.radius <= 0
     )
       throw Error("Invalid body " + b.id);
+    validateFeatures(b);
     ids.add(b.id);
     if (distance(s.home, b.center) <= clearance(b))
       throw Error("Home intersects " + b.id);

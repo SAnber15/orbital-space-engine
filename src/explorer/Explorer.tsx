@@ -1,7 +1,9 @@
+import { hasRings } from "../engine/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SpaceEngine, Frame } from "../engine/engine";
 import type { Target, Mode } from "../engine/navigation";
-import { system } from "../engine/system";
+import { system as defaultSystem } from "../engine/system";
+import { frost } from "../../examples/frost";
 import { bindInput } from "../engine/input";
 import { Icon } from "../Icon";
 
@@ -32,6 +34,11 @@ function Glyph({ name }: { name: keyof typeof paths }) {
     </svg>
   );
 }
+const system =
+  import.meta.env.DEV &&
+  new URLSearchParams(location.search).get("system") === "lab"
+    ? { ...defaultSystem, bodies: [...defaultSystem.bodies, frost] }
+    : defaultSystem;
 const bodies = new Map(system.bodies.map((b) => [b.id, b]));
 const thumbnail = (id: string) => {
   const b = bodies.get(id)!;
@@ -496,7 +503,7 @@ export function Explorer() {
                 <small>
                   {active
                     ? low
-                      ? bodies.get(active)?.surface === "ringed"
+                      ? hasRings(bodies.get(active)!)
                         ? "Ring pass"
                         : "Low orbit"
                       : mode === "orbit"
@@ -518,7 +525,7 @@ export function Explorer() {
                   <button onClick={changeAltitude}>
                     {low
                       ? "Wide orbit"
-                      : bodies.get(active)?.surface === "ringed"
+                      : hasRings(bodies.get(active)!)
                         ? "Ring pass"
                         : "Low orbit"}
                   </button>

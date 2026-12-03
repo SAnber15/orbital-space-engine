@@ -1,7 +1,8 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import type { Pose } from "./flight";
-import type { Body, System } from "./system";
-import { clearance } from "./system";
+import type { Pose } from "./flight.js";
+import type { Body, System } from "./system.js";
+import { hasRings, resolvePlanet } from "./features.js";
+import { clearance } from "./system.js";
 
 const up = new Vector3(0, 1, 0);
 const clamp = MathUtils.clamp;
@@ -31,7 +32,7 @@ export function homePose(s: System, aspect: number): Pose {
 export function limits(s: System, b: Body) {
   // Keep the whole inspection sphere clear of every neighboring body.
   const center = new Vector3(...b.center);
-  const near = b.radius * (b.surface === "ringed" ? 1.95 : 1.14);
+  const near = b.radius * (hasRings(b) ? 1.95 : 1.067);
   const far = Math.min(
     10 * b.radius,
     ...s.bodies
@@ -49,7 +50,7 @@ export function orbitPose(s: System, b: Body, aspect: number): Pose {
   const direction = new Vector3(...b.approach).normalize();
   const fov = 48;
   const width = Math.min(1, aspect);
-  const coverage = b.surface === "ringed" ? 0.64 : 0.8;
+  const coverage = hasRings(b) ? 0.64 : 0.8;
   const distance =
     b.radius *
     Math.sqrt(
@@ -132,10 +133,13 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     new Vector3(0, 0, 1),
     b.surface === "ember" ? 0.24 : b.surface === "ice" ? 0.09 : -0.16,
   );
-  const ring = b.surface === "ringed";
+  const ring = hasRings(b);
   let radial: Vector3, direction: Vector3, vertical: Vector3;
   if (ring) {
-    vertical = new Vector3(0, 1, 0).applyEuler(new Euler(0.46, 0, 0.41, "ZXY"));
+    const { inclination, tilt } = resolvePlanet(b);
+    vertical = new Vector3(0, 1, 0).applyEuler(
+      new Euler(inclination, 0, tilt, "ZXY"),
+    );
     radial = new Vector3(...b.approach).projectOnPlane(vertical).normalize();
     if (radial.lengthSq() < 0.1)
       radial = new Vector3(1, 0, 0).projectOnPlane(vertical).normalize();
@@ -157,8 +161,8 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     side.normalize();
     const along = sun.clone().cross(side).normalize();
     const angle =
-      (b.surface === "ember" ? 0.13 : b.surface === "ice" ? 0.07 : -0.3) +
-      seconds * 0.012;
+      (b.surface === "ember" ? 0.13 : b.surface === "ice" ? 0.07 : -0.2) +
+      seconds * 0.006;
     radial = side
       .clone()
       .multiplyScalar(Math.cos(angle))
@@ -177,7 +181,7 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
             : Math.min(0.32, 0.24 * aspect),
       )
       .normalize()
-      .addScaledVector(radial, -0.65)
+      .addScaledVector(radial, -0.53)
       .normalize();
     vertical = radial;
   }

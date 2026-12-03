@@ -20,7 +20,7 @@ import {
   screenVertex,
   starFragment,
   starVertex,
-} from "./skyShaders";
+} from "./skyShaders.js";
 
 // Longitude and latitude in the authored sky map. The same rotation places
 // its resolved foreground stars, so the band remains coherent through a pan.
@@ -78,6 +78,7 @@ export function createSky(field: Texture, sun: Vector3) {
     galactic: { value: galactic },
     lightDirection: { value: sun },
     visibility: { value: 1 },
+    exposure: { value: 1 },
     resolution: { value: new Vector2(1, 1) },
   };
   const quad = new PlaneGeometry(2, 2);
@@ -130,7 +131,8 @@ export function createSky(field: Texture, sun: Vector3) {
   const forward = new Vector3();
   return {
     root,
-    update(camera: PerspectiveCamera, _seconds: number, visibility: number) {
+    update(camera: PerspectiveCamera, exposure: number, visibility: number) {
+      uniforms.exposure.value = exposure;
       uniforms.visibility.value = Math.max(0, Math.min(1, visibility));
       lens.visible =
         visibility > 0 && camera.getWorldDirection(forward).dot(sun) > 0;

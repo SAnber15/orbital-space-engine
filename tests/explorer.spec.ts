@@ -9,7 +9,7 @@ const ready = async (p: Page, url = "/") => {
 };
 const at = (p: Page, id: string) =>
   expect(p.locator("main")).toHaveAttribute("data-location", id, {
-    timeout: 25000,
+    timeout: 180000,
   });
 async function visit(p: Page, name: string) {
   await btn(p, "Destinations").click();
@@ -18,7 +18,8 @@ async function visit(p: Page, name: string) {
 test("first-person default, sphere picking, interrupted and completed continuous flight", async ({
   page: p,
 }) => {
-  test.setTimeout(120000);
+  // Software WebGL can take several wall-clock seconds per second of simulation.
+  test.setTimeout(240000);
   const errors: string[] = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.setViewportSize({ width: 1120, height: 700 });
@@ -173,7 +174,7 @@ test("a separate host can add a moon, fly on its own clock, pick it and remove i
       e.travel("test-moon");
       e.advance(1);
       moved = eye.distanceTo(e.camera.position) > 0 && e.nav.active === null;
-      e.advance(8);
+      e.advance(e.nav.trip!.path.duration);
       const r = canvas.getBoundingClientRect();
       picked = e.pick(r.left + r.width / 2, r.top + r.height / 2);
     } finally {
@@ -198,4 +199,25 @@ test("a separate host can add a moon, fly on its own clock, pick it and remove i
     picked: "test-moon",
     removed: true,
   });
+});
+
+test("mixed planet layers use the normal picker, ring camera, links and removal", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  const errors: string[] = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await ready(p, "/?system=lab");
+  await visit(p, "Frost");
+  await at(p, "frost");
+  await expect(p).toHaveURL(/#\/world\/frost$/);
+  await btn(p, "Ring pass").click();
+  await expect(btn(p, "Wide orbit")).toBeVisible();
+  await p.reload();
+  await expect(btn(p, "Ring pass")).toBeVisible();
+  await ready(p, "/#/world/frost");
+  await at(p, "home");
+  await btn(p, "Destinations").click();
+  await expect(btn(p, "Visit Frost")).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

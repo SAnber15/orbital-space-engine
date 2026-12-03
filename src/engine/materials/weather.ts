@@ -1,0 +1,197 @@
+// Positions are measured in planet radii. Both the ground and the off-disk
+// limb march the same spherical medium in wind-relative coordinates.
+export const weather = /* glsl */ `
+#ifdef CLOUDS
+  uniform sampler2D weatherMap;
+  uniform float cloudCoverage, cloudDensity, cloudHeight;
+
+  // The map sets the large weather systems. Use an explicit mip everywhere
+  // inside the march, where neighboring pixels can take different branches.
+  float frontAt(vec3 n, float pixel) {
+    float cap=smoothstep(.88,.98,abs(n.y));
+    float lod=log2(max(1.,pixel*float(textureSize(weatherMap,0).x)*.21));
+    vec2 polar=vec2(.38,.50)+n.xz*vec2(.20,.32);
+    float front=textureLod(weatherMap,cap>=1.?polar:longitudeLatitude(n),lod).g;
+    if(cap>0. && cap<1.) front=mix(front,textureLod(weatherMap,polar,lod).g,cap);
+    return clamp(front+(cloudCoverage-.55)*1.24,0.,1.);
+  }
+
+  // A low, fairly level condensation base gives way to vertically developed
+  // towers. The upper boundary, holes and edges come from a 3D density field.
+  // Shadow rays omit the two smallest octaves.
+  float cloudAt(vec3 p,float pixel,bool fine) {
+    float r=length(p);
+    float h=(r-1.)/cloudHeight;
+    if(h<.045 || h>.83) return 0.;
+    float front=frontAt(p/r,pixel);
+    if(front<.012) return 0.;
+    vec3 q=p+vec3(.00031,-.00019,.00042)*h;
+    float a=noiseAt(q*176.,pixel*176.);
+    float b=noiseAt(q.yzx*543.+37.,pixel*543.);
+    float cells=.69*a+.53*b;
+    if(fine) {
+      cells+=.35*noiseAt(q.zxy*1510.+18.,pixel*1510.);
+      cells+=.22*noiseAt(q*4230.,pixel*4230.);
+    }
+    float billow=clamp(.86*front+cells,.0,1.);
+    float ceiling=.18+.54*billow+.085*a;
+    float base=smoothstep(.045,.115,h);
+    float crown=1.-smoothstep(ceiling-.14,ceiling+.09,h);
+    float mass=smoothstep(.055,.57,billow-.17*h);
+    return base*crown*mass*smoothstep(.01,.22,front);
+  }
+
+  // Positive distance from a point inside the shell to its outer boundary.
+  float shellExit(vec3 p,vec3 ray,float radius) {
+    float b=dot(p,ray);
+    return sqrt(max(0.,b*b+radius*radius-dot(p,p)))-b;
+  }
+
+  // Light is most sensitive to the nearest puff. Integrate a short segment
+  // there, then a more diffuse, longer segment above it. Horizontal rays have
+  // a bounded local shadow reach. Planet-scale extinction is handled by air.
+  float cloudShadow(vec3 p,vec3 ray,float pixel,float sigma) {
+    float reach=min(shellExit(p,ray,1.+.82*cloudHeight),2.7*cloudHeight);
+    float nearLength=min(.19*cloudHeight,reach*.40);
+    float farLength=reach-nearLength;
+    float a=cloudAt(p+ray*(nearLength*.5),pixel,false);
+    float b=cloudAt(p+ray*(nearLength+farLength*.38),max(pixel,farLength*.15),false);
+    return sigma*(a*nearLength+b*farLength);
+  }
+
+  float groundShadow(vec3 p,vec3 l,float pixel,float sigma) {
+    if(dot(p,l)<-.06) return 1.;
+    float reach=min(shellExit(p,l,1.+.82*cloudHeight),8.*cloudHeight);
+    float stepSize=reach*.25;
+    float depth=0.;
+    for(int i=0;i<4;i++) {
+      depth+=cloudAt(p+l*((float(i)+.5)*stepSize),max(pixel,stepSize*.12),false);
+    }
+    return .23+.77*exp(-depth*stepSize*sigma);
+  }
+
+  // Integrate toward the ground or across the entire visible chord. A fixed
+  // screen-space sample offset breaks up terraces at grazing incidence.
+  vec4 marchClouds(vec3 start,vec3 v,vec3 l,float distanceToEnd,
+                   float pixel,vec3 fill,float sigma,int count) {
+    float mu=dot(v,l);
+    float forward=.32/pow(max(.09,1.49+1.4*mu),1.5);
+    float nightExposure=.19+.81*smoothstep(.12,.78,-mu);
+    vec3 bounce=rotatePole(normalize(vec3(-.94,.35,-.23)),spin+wind);
+    vec3 radiance=vec3(0.);
+    float throughCloud=1.;
+    // Hold sample counts fixed across the disk to avoid a moving boundary
+    // in the density field. Only the longer, off-disk chord uses more taps.
+    float ds=distanceToEnd/float(count);
+    float footprint=max(pixel,ds*.14);
+    float grainPhase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+    float phase=.5+(grainPhase-.5)*mix(.12,.72,smoothstep(2.,10.,distanceToEnd/cloudHeight));
+    for(int i=0;i<28;i++) {
+      if(i>=count || throughCloud<.009) break;
+      vec3 p=start-v*((float(i)+phase)*ds);
+      float d=cloudAt(p,footprint,true);
+      if(d<.001) continue;
+      float r=length(p), h=r-1.;
+      vec3 n=p/r;
+      float day=dot(n,l),high=clamp(h/cloudHeight,0.,1.);
+      float dusk=1.-smoothstep(-.17,.12,day);
+      float capLight=smoothstep(-.12,.12,day);
+      vec3 dir=normalize(mix(bounce,l,capLight)+vec3(.00001));
+      float tau=cloudShadow(p,dir,footprint,sigma);
+      float beam=exp(-tau);
+      float scatter=exp(-.22*tau);
+      vec3 sun=solarTransmission(h,day)*sunlight;
+      // Broad multiple scattering fills deep banks. A directional component
+      // brightens sun-facing towers and the silver edges of backlit fronts.
+      vec3 source=sun*((.21+.96*max(0.,day))*(.27+.46*scatter+.43*beam)
+                       +.22*forward*(.18*scatter+.82*beam));
+      source+=capLight*(fill+vec3(.062,.095,.15))*(.44+.56*high)*(.4+.6*scatter);
+      // Dim blue skylight keeps the dark side legible near a sunrise.
+      source+=dusk*nightExposure*vec3(.048,.105,.25)
+              *(.28+.44*scatter+.50*beam)*(.60+.55*high);
+      source+=vec3(.24,.091,.019)*smoothstep(-.24,-.055,day)
+              *(1.-smoothstep(-.045,.12,day))*min(1.,forward)*(.18+.82*beam);
+      float transmission=exp(-sigma*d*ds);
+      radiance+=throughCloud*(1.-transmission)*source;
+      throughCloud*=transmission;
+    }
+    return vec4(radiance,1.-throughCloud);
+  }
+
+  // Shear a finer band of weather along curved streamlines. Filtering the
+  // streaks independently keeps whole fronts visible when individual
+  // towers and their shadows fall below the angular size of a pixel.
+  float filaments(vec3 n,float pixel) {
+    vec3 q=n;
+    q.y+=.072*noiseAt(n*8.,pixel*8.)+.021*noiseAt(n*25.,pixel*25.)
+          +.004*noiseAt(n*86.,pixel*86.);
+    return noiseAt(q*vec3(24.,133.,31.),pixel*143.)
+          +.64*noiseAt(q*vec3(63.,375.,54.),pixel*390.)
+          +.43*noiseAt(n.yzx*218.+12.,pixel*218.);
+  }
+
+  // Thin wind-stretched ice veils travel faster than the lower weather.
+  // Their optical depth increases continuously toward the grazing horizon.
+  vec4 cirrusAt(vec3 p,vec3 v,vec3 l,float pixel) {
+    vec3 n=normalize(p);
+    vec3 q=rotatePole(n,.29*wind+1.18);
+    float waves=noiseAt(q*123.,pixel*123.);
+    q.y+=.0015*waves;
+    float streaks=noiseAt(q*vec3(190.,1480.,390.),pixel*1000.);
+    streaks+=.48*noiseAt(q.yzx*1910.,pixel*1910.);
+    float day=dot(n,l);
+    float broad=smoothstep(-.16,.19,day);
+    streaks+=broad*filaments(q,pixel);
+    float front=frontAt(q,pixel);
+    float cover=smoothstep(.12,.96,front+.58*streaks)*smoothstep(.0,.26,front);
+    float a=1.-exp(-mix(.16,.094,broad)*cloudDensity*cover/max(.18,abs(dot(n,v))));
+    vec3 c=solarTransmission(length(p)-1.,day)*sunlight*(.31+.7*max(0.,day));
+    c+=vec3(.017,.036,.091)*(.19+.81*smoothstep(.12,.78,-dot(v,l)));
+    return vec4(a*c,a);
+  }
+
+  vec3 applyWeather(vec3 surface,vec3 n,vec3 v,vec3 l,vec3 fill) {
+    if(cloudCoverage<=0.) return surface;
+    vec3 ground=rotatePole(n,wind);
+    v=rotatePole(v,wind);
+    l=rotatePole(l,wind);
+    float lengthToTop=shellExit(ground,v,1.+.84*cloudHeight);
+    vec3 start=ground+v*lengthToTop;
+    float pixel=max(length(dFdx(start)),length(dFdy(start)));
+    float sigma=10.5*cloudDensity/cloudHeight;
+    // At orbital scale the mean optical depth of a broken cloud bank
+    // overstates its opacity. Average clear gaps with the marched column.
+    // Use the same fractional coverage for the underlying shadow.
+    float unresolved=smoothstep(.00025,.0020,pixel);
+    float weight=smoothstep(-.18,.12,dot(ground,l))*mix(.58,1.,unresolved);
+    vec3 columnPoint=normalize(mix(start,ground,.57));
+    float front=frontAt(columnPoint,pixel);
+    float fiber=filaments(columnPoint,pixel);
+    float area=clamp(.04+.74*front+.65*fiber,0.,1.);
+    float fraction=mix(1.,.014+.986*area*area*area,weight);
+    surface*=mix(1.,groundShadow(ground,l,pixel,sigma),fraction);
+    vec4 bank=marchClouds(start,v,l,lengthToTop,pixel,fill,sigma,19)*fraction;
+    vec3 high=ground+v*shellExit(ground,v,1.+.91*cloudHeight);
+    vec4 veil=cirrusAt(high,v,l,pixel);
+    return veil.rgb+(1.-veil.a)*(bank.rgb+(1.-bank.a)*surface);
+  }
+
+  vec4 weatherLimb(vec3 closest,vec3 towardEye,vec3 light) {
+    float radius=1.+.91*cloudHeight;
+    float r2=dot(closest,closest);
+    float pixel=max(length(dFdx(closest)),length(dFdy(closest)));
+    if(cloudCoverage<=0. || r2>=radius*radius) return vec4(0.);
+    vec3 p=rotatePole(closest,spin+wind);
+    vec3 v=rotatePole(towardEye,spin+wind);
+    vec3 l=rotatePole(light,spin+wind);
+    float t=sqrt(max(0.,radius*radius-r2));
+    vec4 veil=cirrusAt(p+v*t,v,l,pixel);
+    veil*=smoothstep(0.,.028,t);
+    float ceiling=1.+.84*cloudHeight;
+    float halfPath=sqrt(max(0.,ceiling*ceiling-r2));
+    vec4 bank=marchClouds(p+v*halfPath,v,l,2.*halfPath,pixel,
+                          vec3(.038,.047,.075),10.5*cloudDensity/cloudHeight,28);
+    return veil+(1.-veil.a)*bank;
+  }
+#endif
+`;

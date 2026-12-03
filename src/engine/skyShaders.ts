@@ -20,7 +20,7 @@ export const solarRadius = 0.0075;
 export const fieldFragment = /* glsl */ `
   uniform sampler2D field;
   uniform mat3 galactic;
-  uniform float visibility;
+  uniform float visibility, exposure;
   varying vec3 ray;
   varying vec3 solar;
   void main(){
@@ -39,7 +39,8 @@ export const fieldFragment = /* glsl */ `
     // dark lanes and leave room above the diffuse sky for resolved stars.
     c = mix(c,luma*vec3(1.,.984,.96),.28);
     c *= mix(vec3(.67,.83,.96),vec3(1.18,1.07,.93),smoothstep(.038,.31,luma));
-    c += vec3(.002,.005,.013);
+    c *= pow(exposure,.78);
+    c += vec3(.001,.002,.004);
     float distanceToSun = length(view-solar);
     float r = distanceToSun / ${solarRadius};
     float aa = max(.0001,fwidth(r));
@@ -56,7 +57,7 @@ export const starVertex = /* glsl */ `
   attribute vec2 photometry;
   uniform vec2 resolution;
   uniform vec3 lightDirection;
-  uniform float visibility;
+  uniform float visibility, exposure;
   varying vec2 center;
   varying vec3 tint;
   varying float spread;
@@ -69,7 +70,7 @@ export const starVertex = /* glsl */ `
     float temperature = photometry.y;
     tint = mix(vec3(.65,.78,1.),vec3(1.,.96,.9),smoothstep(.0,.65,temperature));
     tint = mix(tint,vec3(1.,.67,.43),smoothstep(.75,1.,temperature));
-    magnitude = m*(1.-.96*visibility*exp(-length(position-lightDirection)*6.));
+    magnitude = m*pow(exposure,mix(.95,.44,smoothstep(.7,3.,m)))*(1.-.96*visibility*exp(-length(position-lightDirection)*6.));
     spread = clamp(resolution.y/1000.,.85,1.8);
     gl_PointSize = ceil(3.+spread*(2.5+3.*m+20.*smoothstep(1.8,3.5,m)));
   }
@@ -97,7 +98,7 @@ export const starFragment = /* glsl */ `
 `;
 
 export const lensFragment = /* glsl */ `
-  uniform float visibility;
+  uniform float visibility, exposure;
   varying vec3 ray;
   varying vec3 solar;
   varying vec2 focal;
@@ -113,14 +114,14 @@ export const lensFragment = /* glsl */ `
     // Exposed highlights scatter near-white light close to the disc, then
     // lose blue as the faint amber veil falls off across the frame.
     vec3 glow = vec3(1.,.91,.72)*(.86*exp(-r*.53)+.26*exp(-r*.13));
-    glow += vec3(1.,.57,.24)*(.24*exp(-r*.040)+.08*exp(-r*.011));
+    glow += vec3(1.,.68,.40)*(.21*exp(-r*.040)+.08*exp(-r*.011));
     if(r<25.){
       float filaments = .5+.25*cos(39.*a+2.*sin(11.*a))+.25*cos(73.*a+sin(21.*a));
       float blades = pow(abs(cos(5.*a+.5)),84.);
-      glow += vec3(1.,.76,.46)*(.13*filaments*exp(-.24*r)+.19*blades*exp(-.17*r));
+      glow += vec3(1.,.76,.46)*(.13*filaments*exp(-.24*r)+.074*blades*exp(-.17*r));
     }
     float line = exp(-abs(delta.y)*950.)+.20*exp(-abs(delta.y)*190.);
-    glow += vec3(1.,.75,.45)*.18*line*exp(-abs(delta.x)*6.);
+    glow += vec3(1.,.75,.45)*.055*line*exp(-abs(delta.x)*6.);
     // Weak internal reflections follow the axis between sun and lens center.
     vec2 ghost = ray.xy+.43*source;
     float g = length(ghost);

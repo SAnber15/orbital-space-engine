@@ -1,21 +1,25 @@
 import { RepeatWrapping, Texture } from "three";
-import type { Body, System } from "./system";
+import type { Body, System } from "./system.js";
 
-export const mapsFor = ({ surface, maps }: Body) =>
-  maps
-    ? [maps.terrain, maps.detail]
-    : [
-        `/art/${surface}.webp`,
-        surface === "ringed"
-          ? "/art/rings.webp"
-          : `/art/${surface}-detail.webp`,
-      ];
+import { resolvePlanet } from "./features.js";
+export function mapsFor(body: Body) {
+  const { terrain, detail, clouds, rings } = resolvePlanet(body);
+  return [
+    ...new Set([
+      terrain,
+      detail,
+      ...(clouds ? [clouds.map] : []),
+      ...(rings ? [rings.map] : []),
+    ]),
+  ];
+}
 export async function loadTextures(
   system: System,
   signal: AbortSignal,
   onProgress: (n: number, total: number) => void,
 ) {
   const paths = [...new Set([system.sky, ...system.bodies.flatMap(mapsFor)])];
+  const strips = new Set(system.bodies.map((b) => resolvePlanet(b).rings?.map));
   const textures = new Map<string, Texture>();
   const abort = new AbortController();
   const combined = AbortSignal.any([signal, abort.signal]);
@@ -32,12 +36,7 @@ export async function loadTextures(
           await img.decode();
           combined.throwIfAborted();
           const map = new Texture(img);
-          if (
-            !system.bodies.some(
-              (b) => b.surface === "ringed" && mapsFor(b)[1] === path,
-            )
-          )
-            map.wrapS = RepeatWrapping;
+          if (!strips.has(path)) map.wrapS = RepeatWrapping;
           map.anisotropy = 4;
           map.needsUpdate = true;
           textures.set(path, map);

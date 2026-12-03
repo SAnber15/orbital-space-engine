@@ -1,0 +1,16 @@
+// Public entry for local hosts. No UI framework, routing or global state.
+export { SpaceEngine, type Frame, type Marker } from "./engine.js";
+export { bindInput } from "./input.js";
+export { Navigation, type Mode, type Target } from "./navigation.js";
+export { planFlight, type Pose, type Obstacle } from "./flight.js";
+export {
+  system,
+  validateSystem,
+  clearance,
+  type Body,
+  type Surface,
+  type System,
+  type Triple,
+} from "./system.js";
+export { hasRings, resolvePlanet, type PlanetFeatures } from "./features.js";
+export { mapsFor } from "./textures.js";

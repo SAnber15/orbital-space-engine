@@ -9,13 +9,14 @@ import {
   type Group,
   type Texture,
 } from "three";
-import { Navigation, type Target } from "./navigation";
-import { createSky } from "./sky";
-import { createPlanet } from "./planets";
-import { validateSystem, type System } from "./system";
-import { loadTextures, mapsFor } from "./textures";
-import { sunlightAt } from "./views";
-import { solarRadius } from "./skyShaders";
+import { Navigation, type Target } from "./navigation.js";
+import { createSky } from "./sky.js";
+import { createPlanet } from "./planets.js";
+import { validateSystem, type System } from "./system.js";
+import { skyExposure } from "./lighting.js";
+import { loadTextures } from "./textures.js";
+import { sunlightAt } from "./views.js";
+import { solarRadius } from "./skyShaders.js";
 
 export type Marker = { x: number; y: number; visible: boolean; km: number };
 export type Frame = {
@@ -104,13 +105,7 @@ export class SpaceEngine {
     this.scene.add(this.sky.root);
     try {
       for (const b of system.bodies) {
-        const [surface, detail] = mapsFor(b);
-        const planet = createPlanet(
-          b.surface,
-          maps.get(surface)!,
-          maps.get(detail)!,
-          this.sun,
-        );
+        const planet = createPlanet(b, maps, this.sun, system.bodies);
         const root = planet.root;
         root.name = b.id;
         root.position.set(...b.center);
@@ -300,10 +295,16 @@ export class SpaceEngine {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+    const visible = sunlightAt(
+      p.eye,
+      this.sun,
+      this.system.bodies,
+      solarRadius,
+    );
     this.sky.update(
       camera,
-      this.time,
-      sunlightAt(p.eye, this.sun, this.system.bodies, solarRadius),
+      skyExposure(camera, this.sun, visible, this.system.bodies),
+      visible,
     );
     for (const planet of this.planets.values())
       planet.update(

@@ -1,4 +1,4 @@
-import type { Navigation } from "./navigation";
+import type { Navigation } from "./navigation.js";
 
 // Native pointer capture makes the same drag work on mouse, pen and touch.
 // A release is a pick only when the entire gesture stayed within tap slop.

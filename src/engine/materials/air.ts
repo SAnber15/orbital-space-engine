@@ -2,11 +2,33 @@
 // scale lets the same optical model work at any engine distance.
 export const vertex = /* glsl */ `
   uniform vec3 sunDirection;
+  #ifdef DISPLACE
+    uniform sampler2D detailMap;
+    uniform float spin,reliefScale;
+    float elevation(vec3 p) {
+      float c=cos(spin),s=sin(spin);
+      vec3 n=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
+      vec2 uv=vec2(atan(n.z,-n.x)*.159154943,asin(clamp(n.y,-1.,1.))*.318309886+.5);
+      float h=textureLod(detailMap,uv,2.).b;
+      vec2 polar=vec2(.45,.53)+n.xz*vec2(.20,.32);
+      h=mix(h,textureLod(detailMap,polar,2.).b,smoothstep(.89,.985,abs(n.y)));
+      #ifdef ICE
+        return .005*(h-.48)*reliefScale;
+      #elif defined(OCEAN)
+        return .003*max(0.,h-.48)*textureLod(detailMap,uv,2.).r*reliefScale;
+      #else
+        return .016*(h-.48)*reliefScale;
+      #endif
+    }
+  #endif
   varying vec3 point, viewRay, lightRay;
   void main() {
     mat3 axes = transpose(mat3(modelMatrix));
-    vec4 world = modelMatrix * vec4(position, 1.);
-    point = position;
+    point=position;
+    #ifdef DISPLACE
+      point*=1.+elevation(position);
+    #endif
+    vec4 world = modelMatrix * vec4(point, 1.);
     viewRay = axes * (cameraPosition - world.xyz);
     lightRay = normalize(axes * sunDirection);
     gl_Position = projectionMatrix * viewMatrix * world;
@@ -16,6 +38,23 @@ export const vertex = /* glsl */ `
 export const film = /* glsl */ `
   varying vec3 point, viewRay, lightRay;
   const vec3 sunlight = vec3(1., .95, .86);
+  #if BLOCKERS > 0
+    uniform vec4 blockers[BLOCKERS];
+  #endif
+  float unobscured(vec3 p) {
+    float f=1.;
+    #if BLOCKERS > 0
+      for(int i=0;i<BLOCKERS;i++){
+        vec3 d=blockers[i].xyz-p;
+        float z=dot(d,lightRay);
+        float penumbra=max(.00001,z*SUN_RADIUS);
+        float edge=length(cross(d,lightRay))-blockers[i].w;
+        float coverage=min(1.,pow(blockers[i].w/penumbra,2.));
+        if(z>0.)f*=1.-coverage*(1.-smoothstep(-penumbra,penumbra,edge));
+      }
+    #endif
+    return f;
+  }
   // A soft shoulder preserves colour in bright cloud decks and ocean glints.
   vec3 display(vec3 radiance) {
     vec3 c = max(vec3(0.), radiance);
@@ -91,9 +130,7 @@ const scattering = /* glsl */ `
 
 export const air = film + scattering;
 
-export const limb =
-  air +
-  /* glsl */ `
+export const limbMain = /* glsl */ `
   void main() {
     // This is the back surface of the outer shell. Opaque ground already
     // hides its central disk. Intersect the ideal sphere to avoid a polygonal
@@ -104,6 +141,11 @@ export const limb =
     vec3 through;
     vec3 glow = atmosphere(closest+towardEye*halfPath, -towardEye, 2.*halfPath, true, through);
     float opacity = 1.-dot(through,vec3(.22,.62,.16));
-    gl_FragColor = vec4(display(glow),opacity);
+    #ifdef CLOUDS
+      vec4 cloud=weatherLimb(closest,towardEye,lightRay);
+      glow=glow*(1.-.30*cloud.a)+cloud.rgb*sqrt(through);
+      opacity=1.-(1.-opacity)*(1.-cloud.a);
+    #endif
+    gl_FragColor = vec4(display(glow*mix(.05,1.,unobscured(closest))),opacity);
   }
 `;

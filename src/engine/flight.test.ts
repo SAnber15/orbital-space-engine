@@ -30,8 +30,8 @@ it("is seekable, leaves the source untouched and settles exactly on the authored
   expect(mid.eye.distanceTo(to.eye)).toBeGreaterThan(
     flight.sample(0.95).eye.distanceTo(to.eye) * 4,
   );
-  expect(flight.duration).toBeGreaterThanOrEqual(4);
-  expect(flight.duration).toBeLessThanOrEqual(8);
+  expect(flight.duration).toBeGreaterThanOrEqual(11);
+  expect(flight.duration).toBeLessThanOrEqual(20);
 });
 it("turns and zooms without inventing translation when already at the target", () => {
   const a = pose(0, 2, 0),
@@ -107,22 +107,29 @@ it("keeps the destination in frame during cruise and resolves a small world's ap
   expect(Math.abs(mid.eye.x)).toBeGreaterThan(0.25);
 });
 
-it("detects a moon much smaller than the route spacing and bends smoothly past it", () => {
-  const start = pose(0, 0, 880),
-    end = pose(0, 0, 8);
-  const direct = planFlight(start, end, origin, []);
-  const moon = { center: direct.sample(0.4).eye, radius: 1 };
-  const rerouted = planFlight(start, end, origin, [moon]);
-  let previous = start;
-  for (let i = 1; i <= 1200; i++) {
-    const current = rerouted.sample(i / 1200);
-    expect(current.eye.distanceTo(moon.center)).toBeGreaterThanOrEqual(
-      moon.radius - 1e-8,
-    );
-    expect(previous.rotation.angleTo(current.rotation)).toBeLessThan(0.03);
-    previous = current;
-  }
-});
+it.each([1, 0.1])(
+  "bends smoothly past a moon of radius %s below the route spacing",
+  (radius) => {
+    const start = pose(0, 0, 880),
+      end = pose(0, 0, 8);
+    const direct = planFlight(start, end, origin, []);
+    const moon = { center: direct.sample(0.4).eye, radius };
+    const rerouted = planFlight(start, end, origin, [moon]);
+    let previous = start;
+    let velocity: Vector3 | undefined;
+    for (let i = 1; i <= 1200; i++) {
+      const current = rerouted.sample(i / 1200);
+      expect(current.eye.distanceTo(moon.center)).toBeGreaterThanOrEqual(
+        moon.radius - 1e-8,
+      );
+      expect(previous.rotation.angleTo(current.rotation)).toBeLessThan(0.03);
+      const step = current.eye.clone().sub(previous.eye);
+      if (velocity) expect(velocity.angleTo(step)).toBeLessThan(0.2);
+      velocity = step;
+      previous = current;
+    }
+  },
+);
 
 it("returns to an arbitrary shot even when the aim point coincides with its endpoint", () => {
   const start = pose(-2, 1, 3),

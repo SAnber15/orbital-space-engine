@@ -1,0 +1,112 @@
+// Exercise the built ESM files and shipped maps in a blank browser document.
+// Every browser request is fulfilled from disk. No app, Vite or server.
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+const browser = await chromium.launch({
+  channel: process.env.PW_CHANNEL || undefined,
+});
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text());
+  });
+  const host = "http://127.0.0.1:5180";
+  await page.route("**/*", (route) => {
+    const u = new URL(route.request().url());
+    if (u.origin !== host) return route.abort();
+    if (u.pathname === "/")
+      return route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html>
+      <link rel="icon" href="data:,">
+      <script type="importmap">{"imports":{"orbital-space-engine":"/index.js","three":"/three/three.module.js"}}</script>
+      <canvas style="width:480px;height:320px"></canvas>`,
+      });
+    if (
+      !/^\/(?:art\/[-a-z]+\.webp|(?:materials\/|three\/)?[a-zA-Z.]+\.js)$/.test(
+        u.pathname,
+      )
+    )
+      return route.abort();
+    const path = u.pathname.startsWith("/three/")
+      ? "node_modules/three/build/" + u.pathname.slice(7)
+      : "dist-engine" + u.pathname;
+    return route.fulfill({ path: resolve(path) });
+  });
+  await page.goto(host);
+  const readings = await page.evaluate(async () => {
+    const { SpaceEngine, system } = await import("orbital-space-engine");
+    const canvas = document.querySelector("canvas");
+    const world = {
+      id: "stone",
+      name: "Stone",
+      surface: "ember",
+      center: [0, 0, 0],
+      radius: 1,
+      approach: [0, 0, 1],
+      features: { atmosphere: false, relief: 0 },
+    };
+    // Place the blocker along the light ray from the visible center, well
+    // outside the camera frustum. It should darken the receiver itself.
+    const moon = {
+      id: "moon",
+      name: "Moon",
+      surface: "ringed",
+      center: [8, 0, 9],
+      radius: 1.3,
+      approach: [0, 1, 0],
+      features: { rings: false, atmosphere: false },
+    };
+    async function render(extra) {
+      const s = {
+        ...system,
+        home: [0, 0, 6],
+        sunlight: [1, 0, 1],
+        bodies: [world, ...extra],
+      };
+      const engine = await SpaceEngine.open(
+        canvas,
+        s,
+        new AbortController().signal,
+      );
+      try {
+        engine.snap("stone");
+        engine.advance(0);
+        const gl = canvas.getContext("webgl2");
+        const rgba = new Uint8Array(16 * 16 * 4);
+        gl.readPixels(
+          gl.drawingBufferWidth / 2 - 8,
+          gl.drawingBufferHeight / 2 - 8,
+          16,
+          16,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          rgba,
+        );
+        const red = rgba.filter((_, i) => i % 4 === 0);
+        return red.reduce((sum, value) => sum + value, 0) / red.length;
+      } finally {
+        engine.dispose();
+      }
+    }
+    const lit = await render([]),
+      eclipsed = await render([moon]),
+      restored = await render([]);
+    return { lit, eclipsed, restored };
+  });
+  assert.deepEqual(errors, []);
+  assert.ok(
+    readings.lit > 20 && readings.eclipsed < 0.7 * readings.lit,
+    JSON.stringify(readings),
+  );
+  assert.ok(Math.abs(readings.lit - readings.restored) < 1);
+  console.log(
+    "Standalone package rendered an eclipse and restored daylight",
+    readings,
+  );
+} finally {
+  await browser.close();
+}

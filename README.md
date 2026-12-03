@@ -18,3 +18,4 @@ Open the address Vite prints. Drag to look around, scroll or pinch to zoom, and 
 Run `npm test` for unit tests and `npm run build` for a type-checked production build.
 
 - [Engine guide](docs/engine.md)
+- [Embed the package](docs/local-package.md)

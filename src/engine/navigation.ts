@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
-import { planFlight, type Pose } from "./flight";
-import { clearance, type System, type Body } from "./system";
+import { planFlight, type Pose } from "./flight.js";
+import { clearance, type System, type Body } from "./system.js";
 import {
   facing,
   lowPose,
@@ -10,7 +10,7 @@ import {
   magnify,
   orbitPose,
   turn,
-} from "./views";
+} from "./views.js";
 
 export type Target = string | null;
 export type Mode = "look" | "orbit";
@@ -31,6 +31,7 @@ export class Navigation {
   reduced = false;
   low = false;
   private passTime = 0;
+  private driftWarmup = 0;
   private dx = 0;
   private dy = 0;
   private zoomDelta = 0;
@@ -73,6 +74,7 @@ export class Navigation {
   snap(id: Target, low = false) {
     this.low = low && id !== null;
     this.passTime = 0;
+    this.driftWarmup = 0;
     this.pose = this.end(id, this.low);
     this.active = id;
     this.mode = id && !this.low ? "orbit" : "look";
@@ -98,7 +100,13 @@ export class Navigation {
       low,
       target,
       source: this.pose,
-      path: planFlight(this.pose, end, focus, this.obstacles),
+      path: planFlight(
+        this.pose,
+        end,
+        focus,
+        this.obstacles,
+        target !== null && target === this.active,
+      ),
       elapsed: 0,
     };
     return true;
@@ -158,16 +166,21 @@ export class Navigation {
     const moving =
       Math.abs(this.dx) + Math.abs(this.dy) + Math.abs(this.zoomDelta) > 1e-6;
     if (!moving) {
-      if (!this.reduced && this.drift && this.low && this.body) {
-        this.passTime += dt;
+      if (this.reduced || !this.drift || !this.body) return false;
+      // A stopped approach should pick up orbital drift without a cut in
+      // velocity. Integrate a short linear ramp independently of frame rate.
+      const ramp = 0.65;
+      const before = Math.max(0, ramp - this.driftWarmup);
+      this.driftWarmup += dt;
+      const after = Math.max(0, ramp - this.driftWarmup);
+      const elapsed = dt - (before * before - after * after) / (2 * ramp);
+      if (this.low) {
+        this.passTime += elapsed;
         this.pose = lowPose(this.system, this.body, this.aspect, this.passTime);
-        return true;
-      }
-      if (!this.reduced && this.drift && center) {
-        this.pose = turn(this.pose, dt * 0.012, 0, center);
-        return true;
-      }
-      return false;
+      } else if (center) {
+        this.pose = turn(this.pose, elapsed * 0.012, 0, center);
+      } else return false;
+      return true;
     }
     const alpha = this.reduced ? 1 : 1 - Math.exp(-18 * dt);
     if (this.dx || this.dy) {

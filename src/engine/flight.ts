@@ -100,6 +100,16 @@ function outside(point: Vector3, obstacles: Obstacle[]) {
   return point;
 }
 
+// Ease velocity over the start and end of a shot with a constant middle.
+// Integrating smoothstep gives continuous speed and acceleration at the joins.
+function glide(t: number, depart: number, arrive: number) {
+  const area = 1 - (depart + arrive) * 0.5;
+  const ramp = (x: number) => x * x * x * (1 - 0.5 * x);
+  if (t < depart) return (depart * ramp(t / depart)) / area;
+  if (t > 1 - arrive) return 1 - (arrive * ramp((1 - t) / arrive)) / area;
+  return (t - 0.5 * depart) / area;
+}
+
 function route(start: Pose, end: Pose, focus: Vector3, obstacles: Obstacle[]) {
   const axis = end.eye.clone().sub(start.eye).normalize();
   const distance = start.eye.distanceTo(end.eye);
@@ -112,14 +122,27 @@ function route(start: Pose, end: Pose, focus: Vector3, obstacles: Obstacle[]) {
   );
   let path = Array.from({ length: 33 }, (_, i) => {
     const t = i / 32;
+    // Carry a broad lateral offset a little longer on approach for parallax.
     return start.eye
       .clone()
       .lerp(end.eye, t)
-      .addScaledVector(side, distance * 0.32 * t * (1 - t));
+      .addScaledVector(side, distance * (0.36 + 0.18 * t) * t * (1 - t));
   });
   for (const body of obstacles) {
     // Keep the clearance envelopes disjoint, including tight moon passages.
-    let margin = Math.min(body.radius * 0.24, distance * 0.08);
+    // On a long transfer, waiting until the literal limb of a tiny moon to
+    // turn would produce a sharp swerve. Start that detour earlier, unless
+    // the shot itself starts or finishes right beside the body.
+    const room =
+      Math.min(
+        start.eye.distanceTo(body.center),
+        end.eye.distanceTo(body.center),
+      ) - body.radius;
+    const bypass = Math.min(distance * 0.004, room * 0.5);
+    let margin = Math.min(
+      Math.max(body.radius * 0.24, bypass),
+      distance * 0.08,
+    );
     for (const other of obstacles) {
       if (body === other) continue;
       const gap =
@@ -131,6 +154,22 @@ function route(start: Pose, end: Pose, focus: Vector3, obstacles: Obstacle[]) {
   const points = path.filter(
     (p, i) => !i || p.distanceToSquared(path[i - 1]) > 1e-18,
   );
+  // An obstacle can meet the direct path at a steep angle. Round the
+  // transition before fitting the spline. Weight by chord length, with
+  // enough separation to avoid a kink where a knot almost meets an exit.
+  for (let pass = 0; pass < 5; pass++) {
+    const original = points.slice();
+    for (let i = 1; i < points.length - 1; i++) {
+      const a = original[i - 1],
+        p = original[i],
+        b = original[i + 1];
+      const left = a.distanceTo(p),
+        right = p.distanceTo(b);
+      if (left + right === 0) continue;
+      const line = a.clone().lerp(b, clamp(left / (left + right), 0.2, 0.8));
+      points[i] = outside(p.clone().lerp(line, 0.55), obstacles);
+    }
+  }
   const spline = new CatmullRomCurve3(points);
   const samples = [start.eye.clone()];
   // Resolve small nearby objects more finely than distant empty space.
@@ -167,6 +206,7 @@ export function planFlight(
   end: Pose,
   focus: Vector3,
   obstacles: Obstacle[],
+  local = false,
 ) {
   const from = copyPose(start),
     to = copyPose(end);
@@ -174,7 +214,7 @@ export function planFlight(
   const turn = from.rotation.angleTo(to.rotation);
   if (distance < 1e-7)
     return {
-      duration: 1.2 + turn * 0.75,
+      duration: 1.4 + turn * 1.75,
       sample(t: number): Pose {
         const u = smoothstep(t, 0, 1);
         return {
@@ -215,7 +255,6 @@ export function planFlight(
         0.65 * angle,
     );
   }
-  const duration = clamp(3.2 + 0.53 * Math.log1p(distance) + 0.35 * turn, 4, 8);
   if (track) {
     // Parallel transport the final horizon back along the sightline. A fixed
     // world-up lookAt can roll 180 degrees when the sightline crosses a pole.
@@ -245,34 +284,53 @@ export function planFlight(
     ? attitudes[0].clone().invert().multiply(firstAim)
     : new Quaternion();
   const initialOffset = firstAim.clone().invert().multiply(from.rotation);
-  const acquireBy = 0.27 + (0.18 * from.rotation.angleTo(firstAim)) / Math.PI;
   const finalOffset = track
     ? attitudes[last].clone().invert().multiply(to.rotation)
     : new Quaternion();
+  // Let the lens find a far-off target before translation gathers speed.
+  // A low pass then pans away from the center toward the local horizon.
+  const acquire = track ? from.rotation.angleTo(firstAim) / Math.PI : 0;
+  const settle = finalOffset.angleTo(new Quaternion()) / Math.PI;
+  const acquireBy = local ? 0.6 : 0.21 + 0.34 * acquire;
+  const settleFrom = local ? 0.34 : 0.72 - 0.4 * settle;
+  const duration = local
+    ? clamp(7.2 + 0.45 * Math.log1p(distance) + 1.6 * (acquire + settle), 7, 11)
+    : clamp(
+        7.8 + 1.32 * Math.log1p(distance) + 3.0 * acquire + 0.27 * turn,
+        11,
+        20,
+      );
   const bank =
     Math.sign(
       new Vector3(1, 0, 0).applyQuaternion(from.rotation).dot(directions[0]),
     ) || 1;
+  function segment(u: number) {
+    const target = u * times[last];
+    let lo = 0,
+      hi = last;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (times[mid] < target) lo = mid;
+      else hi = mid;
+    }
+    return { lo, hi, f: (target - times[lo]) / (times[hi] - times[lo]) };
+  }
   return {
     duration,
     sample(t: number): Pose {
       if (t <= 0) return copyPose(from);
       if (t >= 1) return copyPose(to);
-      const u = smoothstep(t, 0, 1),
-        target = u * times[last];
-      let lo = 0,
-        hi = last;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (times[mid] < target) lo = mid;
-        else hi = mid;
-      }
-      const f = (target - times[lo]) / (times[hi] - times[lo]);
+      const u = glide(t, 0.14 + 0.18 * acquire, 0.16);
+      const cruise = Math.sin(Math.PI * u);
+      const { lo, hi, f } = segment(u);
       const eye = outside(points[lo].clone().lerp(points[hi], f), bounds);
+      // A brief tracking delay lets a moving subject drift through frame
+      // during a turn. Taper it to zero to meet both exact endpoint poses.
+      const pan = segment(u - (0.22 / duration) * cruise);
       const rotation = track
-        ? attitudes[lo]
+        ? attitudes[pan.lo]
             .clone()
-            .slerp(attitudes[hi], f)
+            .slerp(attitudes[pan.hi], pan.f)
             .multiply(new Quaternion().slerp(horizon, 1 - u))
             .multiply(
               new Quaternion().slerp(
@@ -281,17 +339,16 @@ export function planFlight(
               ),
             )
             .multiply(
-              new Quaternion().slerp(finalOffset, smoothstep(t, 0.65, 1)),
+              new Quaternion().slerp(finalOffset, smoothstep(t, settleFrom, 1)),
             )
         : from.rotation.clone().slerp(to.rotation, u);
-      const cruise = Math.sin(Math.PI * u);
       rotation.multiply(
         new Quaternion().setFromAxisAngle(
           rollAxis,
-          bank * 0.075 * cruise * Math.cos(Math.PI * u),
+          bank * 0.038 * cruise * Math.cos(Math.PI * u),
         ),
       );
-      return { eye, rotation, fov: lerp(from.fov, to.fov, u) + 4.5 * cruise };
+      return { eye, rotation, fov: lerp(from.fov, to.fov, u) + 1.2 * cruise };
     },
   };
 }
