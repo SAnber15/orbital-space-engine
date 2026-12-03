@@ -155,3 +155,47 @@ test("a missing effect canvas leaves the independent 3D view usable", async ({
   await state(p, "ready");
   await expect(button(p, "Destinations")).toBeVisible();
 });
+
+test("skipping the live expansion restores the added world and its navigation", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 760, height: 540 });
+  await p.goto("/?system=lab#/world/frost");
+  await p.waitForFunction(
+    () => !!document.querySelector('[data-phase="burst"]'),
+    undefined,
+    { timeout: 25000 },
+  );
+  await p.waitForSelector("canvas[data-expansion]");
+  await p.waitForTimeout(550);
+  await expect(button(p, "Destinations")).toHaveCount(0);
+  await p.keyboard.press("Escape");
+  await state(p, "ready");
+  await expect(p.getByRole("heading", { name: "Frost" })).toBeVisible();
+  await expect(button(p, "Ring pass")).toBeVisible();
+  await expect(p.locator("canvas[data-expansion]")).toHaveCount(0);
+  await expect(p.locator("canvas")).toHaveCSS("transform", "none");
+  await p.keyboard.press("d");
+  await button(p, "Visit Ember").press("Enter");
+  await expect(button(p, "Skip")).toBeVisible();
+  await p.keyboard.press("s");
+  await expect(p).toHaveURL(/#\/world\/ember$/);
+});
+
+test("switching to reduced motion during the expansion restores the linked scene", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.goto("/#/world/halo");
+  await p.waitForFunction(
+    () => !!document.querySelector('[data-phase="burst"]'),
+    undefined,
+    { timeout: 25000 },
+  );
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await state(p, "ready");
+  await expect(p.locator(".opening")).toHaveCount(0);
+  await expect(button(p, "Ring pass")).toBeVisible();
+  await button(p, "Ring pass").click();
+  await expect(button(p, "Wide orbit")).toBeVisible();
+});

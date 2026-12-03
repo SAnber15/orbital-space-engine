@@ -9,6 +9,7 @@ import {
   type Group,
   type Texture,
 } from "three";
+import { drawExpansion, type ExpansionOptions } from "./expansion.js";
 import { Navigation, type Target } from "./navigation.js";
 import { createSky } from "./sky.js";
 import { createPlanet } from "./planets.js";
@@ -58,6 +59,8 @@ export class SpaceEngine {
   private playing = false;
   private raf = 0;
   private previous = 0;
+  private expansion: { progress: number; options: ExpansionOptions } | null =
+    null;
   private dirty = true;
   private disposed = false;
   private lastTrip: Navigation["trip"] = null;
@@ -283,6 +286,16 @@ export class SpaceEngine {
       ? this.frame.markers.get(this.nav.active)!.km
       : 0;
   }
+  // Render-time presentation only. A value of 1 restores ordinary rendering.
+  setExpansion(progress: number, options: ExpansionOptions = {}) {
+    const wasExpanding = this.expansion !== null;
+    this.expansion =
+      Number.isFinite(progress) && progress < 1
+        ? { progress: Math.max(0, progress), options }
+        : null;
+    if (wasExpanding && !this.expansion) this.fullResolution();
+    this.invalidate();
+  }
   advance(dt: number) {
     if (this.disposed) return;
     if (!this.playing && this.scale.value < 1) this.fullResolution();
@@ -305,17 +318,28 @@ export class SpaceEngine {
       this.system.bodies,
       solarRadius,
     );
-    this.sky.update(
-      camera,
-      skyExposure(camera, this.sun, visible, this.system.bodies),
-      visible,
-    );
-    for (const planet of this.planets.values())
-      planet.update(
-        this.time,
-        camera.position.distanceTo(planet.root.position) / planet.root.scale.x,
+    const exposure = skyExposure(camera, this.sun, visible, this.system.bodies);
+    const render = (sky = 1, stars = 1, light = 1) => {
+      this.sky.update(camera, exposure, visible, sky, stars, light);
+      for (const planet of this.planets.values())
+        planet.update(
+          this.time,
+          camera.position.distanceTo(planet.root.position) /
+            planet.root.scale.x,
+        );
+      this.renderer.render(this.scene, camera);
+    };
+    if (this.expansion) {
+      drawExpansion(
+        camera,
+        this.planets.keys(),
+        this.expansion.progress,
+        this.expansion.options,
+        render,
       );
-    this.renderer.render(this.scene, camera);
+      return;
+    }
+    render();
     this.project();
     this.events.frame?.(this.frame);
     if (this.lastTrip && !this.nav.trip) {
@@ -343,8 +367,8 @@ export class SpaceEngine {
         ? Math.min(0.15, Math.max(0, (now - this.previous) / 1000))
         : 0;
       this.previous = now;
-      if (!this.nav.reduced) {
-        const ratio = this.density * this.scale.sample(dt);
+      if (!this.nav.reduced || this.expansion) {
+        const ratio = this.density * this.scale.sample(dt, !!this.expansion);
         if (ratio !== this.renderer.getPixelRatio())
           this.renderer.setPixelRatio(ratio);
       }

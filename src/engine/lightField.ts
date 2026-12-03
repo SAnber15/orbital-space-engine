@@ -17,71 +17,6 @@ function tile(size: number) {
   return context;
 }
 
-// Bake turbulent gas and its compressed shock front once. Animation then
-// needs only scaled sprites and short paths, even during a long network wait.
-function* plasma(
-  gas: CanvasRenderingContext2D,
-  wave: CanvasRenderingContext2D,
-) {
-  const random = randomSequence();
-  const grid = Float32Array.from({ length: 65536 }, random);
-  function noise(x: number, y: number) {
-    const i = Math.floor(x),
-      j = Math.floor(y);
-    const u = fade(0, 1, x - i),
-      v = fade(0, 1, y - j);
-    const k = i + j * 256;
-    return (
-      (grid[k & 65535] * (1 - u) + grid[(k + 1) & 65535] * u) * (1 - v) +
-      (grid[(k + 256) & 65535] * (1 - u) + grid[(k + 257) & 65535] * u) * v
-    );
-  }
-  function cloud(x: number, y: number) {
-    let sum = 0;
-    for (let i = 0, weight = 0.48; i < 7; i++, weight *= 0.64) {
-      sum += (noise(x, y) - 0.5) * weight;
-      [x, y] = [1.65 * x - 1.23 * y + 21, 1.23 * x + 1.65 * y];
-    }
-    return sum;
-  }
-  const size = gas.canvas.width;
-  const g = gas.createImageData(size, size),
-    w = wave.createImageData(size, size);
-  for (let j = 0; j < size; j++) {
-    if (j % 8 === 0) yield;
-    for (let i = 0; i < size; i++) {
-      const x = (2 * i + 1) / size - 1,
-        y = (2 * j + 1) / size - 1;
-      const r = Math.hypot(x, y);
-      if (r >= 1) continue;
-      const curl = cloud(x * 4, y * 4);
-      const a = Math.atan2(y, x) + 2.7 * r + curl * 0.8;
-      const n = cloud(8 * r * Math.cos(a), 8 * r * Math.sin(a));
-      const strand = 1 - Math.abs(Math.sin(17 * n + 9 * r + 3 * curl));
-      const dust = (0.28 + n + 0.4 * strand ** 5) * (0.65 + random() * 0.5);
-      const edge = 1 - fade(0.68, 1, r);
-      const d = r - 0.61 + 0.22 * curl + 0.05 * n;
-      const rim =
-        Math.exp(-Math.abs(d) * 86) + 0.3 * Math.exp(-Math.abs(d) * 17);
-      const warm = fade(-0.12, 0.25, curl);
-      const k = 4 * (j * size + i);
-      g.data[k] = w.data[k] = 109 + 146 * warm;
-      g.data[k + 1] = w.data[k + 1] = 173 + 18 * warm;
-      g.data[k + 2] = w.data[k + 2] = 255 - 128 * warm;
-      g.data[k + 3] =
-        255 *
-        edge *
-        dust *
-        (0.18 + Math.exp(-Math.abs(r - 0.32 + curl * 0.21) * 17));
-      w.data[k + 3] =
-        255 *
-        edge *
-        (rim * (0.34 + dust) + dust * fade(0.8, 0.48, r) * fade(0, 0.48, r));
-    }
-  }
-  gas.putImageData(g, 0, 0);
-  wave.putImageData(w, 0, 0);
-}
 function bloom(color: string) {
   const ctx = tile(256);
   const glow = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -99,13 +34,7 @@ function bloom(color: string) {
   return ctx.canvas;
 }
 
-export function createLightField(ctx: CanvasRenderingContext2D) {
-  const gasTile = tile(384),
-    waveTile = tile(384);
-  const gas = gasTile.canvas,
-    wave = waveTile.canvas;
-  const bake = plasma(gasTile, waveTile);
-  let baked = false;
+export function createLightField(ctx: CanvasRenderingContext2D, intensity = 1) {
   const ice = bloom("97,160,255"),
     white = bloom("255,250,239");
   const random = randomSequence();
@@ -140,14 +69,6 @@ export function createLightField(ctx: CanvasRenderingContext2D) {
     burst: b,
     phase,
   }: OpeningFrame) => {
-    // Share the quiet first second with map decoding and input. Keep the
-    // procedurally generated textures off the critical path to first paint.
-    if (!baked) {
-      const until = performance.now() + 3;
-      do {
-        baked = !!bake.next().done;
-      } while (!baked && performance.now() < until);
-    }
     const el = ctx.canvas,
       w = el.clientWidth,
       h = el.clientHeight;
@@ -163,7 +84,7 @@ export function createLightField(ctx: CanvasRenderingContext2D) {
     ctx.globalCompositeOperation = "source-over";
     ctx.globalAlpha = 1;
     ctx.clearRect(-w, -h, 2 * w, 2 * h);
-    ctx.fillStyle = "rgba(0,0,0," + (1 - fade(0.09, 0.79, b)) + ")";
+    ctx.fillStyle = "rgba(0,0,0," + (1 - fade(0.012, 0.12, b)) + ")";
     ctx.fillRect(-w, -h, 2 * w, 2 * h);
     ctx.globalCompositeOperation = "lighter";
     const unit = Math.min(w * 1.4, h, 1100);
@@ -175,71 +96,72 @@ export function createLightField(ctx: CanvasRenderingContext2D) {
     const pinch = 1 - 0.95 * collapse ** 2;
     const power = (0.8 + 0.3 * pulse) * (1 + energy * 2.3);
     const blast = phase === "burst";
-    const expansion = 1 - (1 - b) ** 2.1;
-    const front = extent * 1.55 * expansion;
-    const tail = (1 - b) ** 2;
-    if (!blast) {
-      const disk =
-        unit * (0.13 + 0.36 * energy) * (0.95 + 0.07 * pulse) * pinch;
-      light(gas, disk, disk, energy * 0.84, t * 0.18);
-      light(gas, disk * 1.5, disk * 0.28, energy, -0.29);
-      light(wave, disk * 0.29, disk * 0.28, energy * 0.8, -t * 0.41);
-      light(ice, disk, disk, 0.16 * energy);
-    } else {
-      const radius = front / 0.61;
-      light(wave, radius, radius, 1 - fade(0.26, 0.85, b), 0.15 * b);
-      light(gas, radius * 1.4, radius * 1.1, tail, -0.15 * b);
-      light(ice, front * 1.8, front * 1.8, tail);
-    }
-    // Curved infall accelerates near the lens. On release, different depths
-    // cross the viewport at different speeds and settle into the real sky.
+    // The flash is short. Most of the expansion belongs to the 3D objects.
+    const expansion = 1 - (1 - b) ** 3;
+    const front = extent * 1.9 * expansion;
+    const tail = (1 - b) ** 3;
+    const beat = t * (0.12 + 0.09 * q) + 0.09 * held;
     ctx.lineCap = "round";
     for (const p of matter) {
-      const u = (p.offset + t * p.speed * 0.24) % 1;
-      const angle = blast ? p.angle : p.angle + t * 0.13 + 1.9 * u ** 3;
-      const r = blast
-        ? front * (0.07 + 1.55 * p.depth ** 2)
-        : unit * (0.023 + (1 - u) ** 1.5 * (0.13 + 0.48 * p.depth)) * pinch;
+      const u = (p.offset + beat * p.speed) % 1;
       const alpha = blast
-        ? (1 - fade(0.24, 1, b)) * (0.32 + p.offset)
-        : fade(0.06, 0.99, q - p.depth * 0.36 + extra * 0.15) *
-          fade(0, 0.22, u) *
-          fade(1, 0.86, u);
+        ? (1 - fade(0.05, 0.55, b)) * (0.32 + p.offset)
+        : fade(0.1, 0.93, q - p.depth * 0.32 + extra * 0.15) *
+          fade(0, 0.24, u) *
+          fade(1, 0.88, u);
       if (alpha < 0.014) continue;
-      const length = blast
-        ? r * (0.11 * tail + 0.002) * p.speed
-        : (1 + 15 * u ** 4) * energy * pinch;
+      // A few loose streams spiral into the point. Project each trail along
+      // its own curved path so its head and tail move together at any FPS.
+      const arm = Math.floor((p.angle * 5) / tau);
+      const start =
+        (arm * tau) / 5 + 0.85 * Math.sin(p.angle * 5) * p.depth + beat;
+      const radius = unit * (0.22 + 0.24 * p.depth) * pinch;
+      const r = blast
+        ? front * (0.05 + 1.65 * p.depth ** 2)
+        : radius * (1 - u) ** 1.55;
+      const angle = blast ? p.angle : start + 4.7 * u ** 2;
       const x = Math.cos(angle) * r,
         y = Math.sin(angle) * r;
-      const direction = blast ? angle : angle - 1.25 * u ** 2;
-      ctx.globalAlpha = Math.min(1, alpha * (0.35 + p.size * 0.35));
-      ctx.strokeStyle = p.warm ? "#ffce95" : "#cbe3ff";
+      ctx.globalAlpha = Math.min(1, alpha * (0.22 + p.size * 0.48));
+      ctx.strokeStyle = p.warm ? "#fff1d5" : "#d1e5ff";
       ctx.lineWidth = p.size;
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(
-        x - length * Math.cos(direction),
-        y - length * Math.sin(direction),
-      );
+      if (blast) {
+        const length = r * (0.17 * tail + 0.002) * p.speed;
+        ctx.lineTo(x - length * Math.cos(angle), y - length * Math.sin(angle));
+      } else {
+        const v = Math.max(
+          0,
+          u - (0.002 + 0.039 * u * energy * p.size) * p.speed,
+        );
+        const end = start + 4.7 * v ** 2,
+          distance = radius * (1 - v) ** 1.55;
+        ctx.lineTo(Math.cos(end) * distance, Math.sin(end) * distance);
+      }
       ctx.stroke();
+      if (p.size > 1.15) {
+        ctx.globalAlpha *= 0.55;
+        ctx.drawImage(ice, x - 6, y - 6, 12, 12);
+      }
     }
     const core = blast
-      ? unit * (0.016 + 0.28 * expansion) * tail
-      : Math.max(4, unit * 0.006) * power * pinch;
-    const flare = blast ? 1 - fade(0, 0.75, b) : 1;
-    light(ice, core * 23, core * 22, 0.38 * flare);
-    light(ice, core * 8, core * 8, 0.78 * flare);
+      ? unit * (0.038 + 0.22 * expansion) * Math.exp(-b * 10)
+      : Math.max(4, unit * 0.005) * (0.52 + 0.48 * power) * pinch;
+    const flare = blast ? (1 - fade(0, 0.37, b)) * intensity : 1;
+    light(ice, core * 15, core * 15, 0.33 * flare);
+    light(ice, core * 6, core * 6, 0.74 * flare);
     light(white, core * 4, core * 4, flare);
+    const beam = blast ? extent * 1.4 : unit * (0.05 + 0.65 * energy) * pinch;
+    light(ice, beam, core * 0.62, flare * (blast ? 1 : 0.1 + energy * 0.62));
     light(
-      ice,
-      core * 31,
-      core * 0.44,
-      flare * (blast ? 1 : 0.13 + 0.55 * energy),
+      white,
+      beam * 0.8,
+      Math.max(1.6, core * 0.15),
+      flare * (blast ? 1 : energy * 0.9),
     );
-    light(white, core * 9, core * 0.18, flare * 0.85);
-    if (blast)
-      light(white, extent * 1.65, extent * 1.65, 0.93 * Math.exp(-b * 8));
     if (blast) {
+      light(white, extent * 1.75, extent * 1.75, intensity * Math.exp(-b * 16));
       light(white, core * 2.2, core * 2.2, flare);
       return;
     }

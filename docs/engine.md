@@ -4,9 +4,15 @@ The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebG
 
 ## Optional startup sequence
 
-The explorer layers a temporary transparent 2D canvas over the real view. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
+The explorer draws the initial point and outgoing light trails on a temporary transparent canvas. During release, the same clock drives the real 3D renderer. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
 
-The [defaults](../src/engine/intro.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
+The [defaults](../src/engine/openingSettings.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
+
+The host measures the initial draw through two browser animation callbacks. When this exceeds `slowDrawMs` in [Opening.tsx](../src/explorer/Opening.tsx), the host scales the prepared canvas under the same flash, with a soft mask that opens to the edges. The default threshold is 1400 ms. Set it to `Infinity` to always use independent 3D motion or zero to prefer the lighter path. Map download time is excluded. This heuristic can also respond to a one-time compilation stall. It applies only during startup.
+
+The renderer reads the current camera and all configured body groups on each expansion draw. It interpolates each bearing from the forward axis toward the destination direction, including bodies that finish behind the viewer. Distance and apparent size affect pacing. Whole groups move together. The camera approaches along its view axis, so a linked orbit and a rotated portrait view work without special choreography. Each draw restores the camera and group transforms even on error. A final progress value of one resumes normal drawing, labels and picking.
+
+The sky shader moves the existing star catalogue outward and widens the field sampled from the sky map. The sun travels with the sky. Lighting and eclipses use the settled system as a reference. This is a cinematic effect with compressed scale and possible temporary overlaps. It simulates no physical formation, gravity or collision history.
 
 ## Mount in another host
 

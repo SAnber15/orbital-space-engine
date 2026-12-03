@@ -2,12 +2,13 @@
 // blending in the same space as the baked, raw RGB celestial photograph study.
 export const screenVertex = /* glsl */ `
   uniform vec3 lightDirection;
+  uniform float skySpread;
   varying vec3 ray;
   varying vec3 solar;
   varying vec2 focal;
   void main(){
     focal = vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
-    ray = vec3(position.xy / focal,-1.);
+    ray = vec3(position.xy / (focal * skySpread),-1.);
     solar = mat3(viewMatrix)*lightDirection;
     gl_Position = vec4(position.xy,1.,1.);
   }
@@ -20,7 +21,7 @@ export const solarRadius = 0.0075;
 export const fieldFragment = /* glsl */ `
   uniform sampler2D field;
   uniform mat3 galactic;
-  uniform float visibility, exposure;
+  uniform float visibility, exposure, skyLight;
   varying vec3 ray;
   varying vec3 solar;
   void main(){
@@ -49,21 +50,26 @@ export const fieldFragment = /* glsl */ `
     c *= 1.-.83*visibility*exp(-r*.034);
     c += vec3(1.,.79,.50)*visibility*(.35*exp(-max(0.,r-1.)*.46)+.09*exp(-r*.074));
     c = mix(c,vec3(1.,.96,.85)+limb*.34,disc);
-    gl_FragColor = vec4(c,1.);
+    gl_FragColor = vec4(c*skyLight,1.);
   }
 `;
 
 export const starVertex = /* glsl */ `
   attribute vec2 photometry;
+  uniform float starSpread;
   uniform vec2 resolution;
   uniform vec3 lightDirection;
-  uniform float visibility, exposure;
+  uniform float visibility, exposure, skyLight;
   varying vec2 center;
   varying vec3 tint;
   varying float spread;
   varying float magnitude;
   void main(){
     vec4 clip = projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+    // Move the actual catalogue. Temperature gives each star a fixed,
+    // slightly different arrival rate without changing its final direction.
+    float travel = 1.-pow(1.-starSpread, .75+.9*photometry.y);
+    clip.xy *= travel;
     gl_Position = clip.xyww;
     center = (.5+.5*clip.xy/max(.00001,clip.w))*resolution;
     float m = photometry.x;
@@ -71,6 +77,7 @@ export const starVertex = /* glsl */ `
     tint = mix(vec3(.65,.78,1.),vec3(1.,.96,.9),smoothstep(.0,.65,temperature));
     tint = mix(tint,vec3(1.,.67,.43),smoothstep(.75,1.,temperature));
     magnitude = m*pow(exposure,mix(.95,.44,smoothstep(.7,3.,m)))*(1.-.96*visibility*exp(-length(position-lightDirection)*6.));
+    magnitude *= smoothstep(.01,.25,travel)*(1.+1.4*(1.-travel));
     spread = clamp(resolution.y/1000.,.85,1.8);
     gl_PointSize = ceil(3.+spread*(2.5+3.*m+20.*smoothstep(1.8,3.5,m)));
   }
@@ -98,7 +105,7 @@ export const starFragment = /* glsl */ `
 `;
 
 export const lensFragment = /* glsl */ `
-  uniform float visibility, exposure;
+  uniform float visibility, exposure, skyLight;
   varying vec3 ray;
   varying vec3 solar;
   varying vec2 focal;
@@ -128,6 +135,6 @@ export const lensFragment = /* glsl */ `
     float mask = smoothstep(.04,.28,length(source));
     glow += mask*vec3(.13,.58,.55)*(.019*exp(-g*20.)+.014*exp(-abs(g-.043)*330.));
     glow += mask*vec3(.85,.33,.17)*.018*exp(-length(ray.xy+.76*source)*18.);
-    gl_FragColor = vec4(glow*visible,1.);
+    gl_FragColor = vec4(glow*visible*skyLight,1.);
   }
 `;

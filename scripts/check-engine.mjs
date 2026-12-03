@@ -50,6 +50,7 @@ try {
     await new Promise((resolve) => {
       const effect = playBigBang(overlay, {
         minimumDuration: 0,
+        expansionDuration: 0.12,
         onFinish: resolve,
       });
       effect.update(1, true);
@@ -126,6 +127,31 @@ try {
     try {
       engine.snap("stone");
       engine.resize(480, 320, 1);
+      // Verify actual pixels in the packaged renderer, including an exact
+      // return to the original shot after interrupting an intermediate draw.
+      const gl = canvas.getContext("webgl2");
+      function pixels(progress) {
+        engine.setExpansion(progress);
+        engine.advance(0);
+        const data = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          data,
+        );
+        return data;
+      }
+      const before = pixels(1),
+        middle = pixels(0.22),
+        after = pixels(1);
+      if (!before.every((v, i) => v === after[i]))
+        throw Error("Expansion changed the settled view");
+      if (!middle.some((v, i) => v !== before[i]))
+        throw Error("Expansion did not move the rendered system");
       window.requestAnimationFrame = (callback) => {
         step = callback;
         return 1;

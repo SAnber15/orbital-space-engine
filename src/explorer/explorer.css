@@ -575,6 +575,9 @@ dd {
   }
 }
 
+.explorer[data-state="opening"] {
+  background: black;
+}
 .opening {
   position: absolute;
   inset: 0;
@@ -656,5 +659,18 @@ dd {
 @media (prefers-reduced-motion: reduce) {
   .heartbeat {
     display: none;
+  }
+}
+
+/* The controls arrive only once the camera has settled. Keep them operable
+   immediately, including when the visitor skips to the final pose. */
+@media (prefers-reduced-motion: no-preference) {
+  .explorer[data-state="ready"] :is(header, footer, .target) {
+    transition: opacity 320ms ease-out;
+  }
+  @starting-style {
+    .explorer[data-state="ready"] :is(header, footer, .target) {
+      opacity: 0;
+    }
   }
 }

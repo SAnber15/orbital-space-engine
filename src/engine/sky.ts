@@ -79,6 +79,9 @@ export function createSky(field: Texture, sun: Vector3) {
     lightDirection: { value: sun },
     visibility: { value: 1 },
     exposure: { value: 1 },
+    skySpread: { value: 1 },
+    starSpread: { value: 1 },
+    skyLight: { value: 1 },
     resolution: { value: new Vector2(1, 1) },
   };
   const quad = new PlaneGeometry(2, 2);
@@ -131,7 +134,17 @@ export function createSky(field: Texture, sun: Vector3) {
   const forward = new Vector3();
   return {
     root,
-    update(camera: PerspectiveCamera, exposure: number, visibility: number) {
+    update(
+      camera: PerspectiveCamera,
+      exposure: number,
+      visibility: number,
+      skySpread = 1,
+      starSpread = 1,
+      light = 1,
+    ) {
+      uniforms.skySpread.value = Math.max(0.001, skySpread);
+      uniforms.starSpread.value = Math.max(0.001, starSpread);
+      uniforms.skyLight.value = light;
       uniforms.exposure.value = exposure;
       uniforms.visibility.value = Math.max(0, Math.min(1, visibility));
       lens.visible =

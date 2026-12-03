@@ -44,6 +44,9 @@ async function visit(
         marks[k] ??= Math.round(performance.now());
       };
       if (phase) mark(phase);
+      const mode = document.querySelector("canvas[data-expansion]")?.dataset
+        .expansion;
+      if (mode) window.openingMode = mode;
       if (
         document.querySelector(".opening-status")?.textContent ===
         "Entering the star system"
@@ -52,7 +55,7 @@ async function visit(
       if (document.querySelector("main[data-state=ready]")) mark("controls");
     }).observe(document, {
       attributes: true,
-      attributeFilter: ["data-state", "data-phase"],
+      attributeFilter: ["data-state", "data-phase", "data-expansion"],
       characterData: true,
       childList: true,
       subtree: true,
@@ -80,8 +83,12 @@ async function visit(
     );
     await page.waitForTimeout(52);
     await shot("burst");
-    await page.waitForTimeout(335);
+    await page.waitForTimeout(520);
+    await shot("emerge");
+    await page.waitForTimeout(640);
     await shot("reveal");
+    await page.waitForTimeout(780);
+    await shot("approach");
   }
   await page.waitForSelector("main[data-state=ready]");
   await page.waitForTimeout(800);
@@ -94,7 +101,10 @@ async function visit(
   );
   if (delay > 5000) assert.ok(ms.hold < ms.firstDraw);
   assert.deepEqual(errors, []);
+  const mode = await page.evaluate(() => window.openingMode);
+  assert.ok(mode === "scene" || mode === "composite");
   const result = {
+    mode,
     name,
     viewport,
     dpr: narrow ? 2 : 1,

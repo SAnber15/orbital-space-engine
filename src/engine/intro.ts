@@ -1,19 +1,14 @@
 // Optional browser presentation. No WebGL context, network requests or engine clock.
 import { createLightField } from "./lightField.js";
 
-export const openingDefaults = {
-  enabled: true,
-  minimumDuration: 5, // seconds before release, even with a warm cache
-  allowSkip: true,
-  playOnEveryVisit: true,
-};
+import { openingDefaults } from "./openingSettings.js";
+export { openingDefaults };
 
 export type OpeningPhase =
   "seed" | "charge" | "hold" | "collapse" | "burst" | "done";
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const collapseSeconds = 0.19;
-const burstSeconds = 1.12;
 
 // Time and readiness are independent. Slow loads can extend the charge,
 // but can never start the irreversible part of the shot early.
@@ -21,15 +16,24 @@ export class OpeningClock {
   private elapsed = 0;
   private released: number | null = null;
   private extra = 0;
-  constructor(private minimum = openingDefaults.minimumDuration) {
+  constructor(
+    private minimum = openingDefaults.minimumDuration,
+    private duration = openingDefaults.expansionDuration,
+  ) {
+    if (!Number.isFinite(duration) || duration <= 0)
+      throw Error("Invalid expansion duration");
     if (!Number.isFinite(minimum) || minimum < 0)
       throw Error("Invalid opening duration");
   }
   step(seconds: number, ready: boolean, progress: number) {
     const dt = Math.max(0, seconds);
     this.elapsed += dt;
-    if (this.released !== null) this.released += Math.min(dt, 0.08);
-    else if (ready && this.elapsed >= this.minimum) this.released = 0;
+    if (this.released !== null) {
+      // Preserve the brief contraction, then follow elapsed time even on
+      // slow GPUs. A single stall can cross at most a quarter of the shot.
+      const limit = this.released < collapseSeconds ? 0.08 : this.duration / 4;
+      this.released += Math.min(dt, limit);
+    } else if (ready && this.elapsed >= this.minimum) this.released = 0;
     const t = this.released ?? 0;
     const charge = this.minimum ? clamp(this.elapsed / this.minimum) : 1;
     // Only a prolonged wait responds to actual map progress. Smooth the last
@@ -46,7 +50,7 @@ export class OpeningClock {
             : "hold"
         : t < collapseSeconds
           ? "collapse"
-          : t < collapseSeconds + burstSeconds
+          : t < collapseSeconds + this.duration
             ? "burst"
             : "done";
     return {
@@ -56,7 +60,7 @@ export class OpeningClock {
       charge,
       extra: this.extra,
       collapse: clamp(t / collapseSeconds),
-      burst: clamp((t - collapseSeconds) / burstSeconds),
+      burst: clamp((t - collapseSeconds) / this.duration),
     };
   }
 }
@@ -67,11 +71,18 @@ export function playBigBang(
   canvas: HTMLCanvasElement,
   options: {
     minimumDuration?: number;
+    expansionDuration?: number;
+    explosionIntensity?: number;
+    // Drive an optional live renderer. Always restore it on exit, including Skip.
+    onExpansion?: (progress: number) => void;
     onFinish: () => void;
     onPhase?: (phase: OpeningPhase) => void;
   },
 ) {
-  const clock = new OpeningClock(options.minimumDuration);
+  const clock = new OpeningClock(
+    options.minimumDuration,
+    options.expansionDuration,
+  );
   let ready = false,
     progress = 0,
     disposed = false,
@@ -82,17 +93,26 @@ export function playBigBang(
   let draw: ReturnType<typeof createLightField> | undefined;
   if (context && !motion.matches) {
     try {
-      draw = createLightField(context);
+      draw = createLightField(
+        context,
+        Math.max(
+          0,
+          options.explosionIntensity ?? openingDefaults.explosionIntensity,
+        ),
+      );
     } catch (error) {
       console.warn("Opening unavailable", error);
     }
   }
 
+  let expanding = false;
   function dispose() {
+    if (disposed) return;
     disposed = true;
     cancelAnimationFrame(raf);
     document.removeEventListener("visibilitychange", visibility);
     motion.removeEventListener("change", finish);
+    if (expanding) options.onExpansion?.(1);
   }
   function finish() {
     if (disposed) return;
@@ -111,6 +131,10 @@ export function playBigBang(
     }
     if (phase === "done") return finish();
     try {
+      if (phase === "burst") {
+        expanding = true;
+        options.onExpansion?.(f.burst);
+      }
       draw(f);
     } catch (error) {
       console.warn("Opening unavailable", error);

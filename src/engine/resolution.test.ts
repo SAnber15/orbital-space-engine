@@ -18,3 +18,12 @@ it("ignores one stall, caps sustained load and slowly restores full detail", () 
   scale.reset();
   expect(scale.value).toBe(1);
 });
+
+it("responds early only during the opening and restores detail on reset", () => {
+  const scale = new RenderScale();
+  expect(scale.sample(0.14, true)).toBe(1);
+  expect(scale.sample(0.14, true)).toBe(0.5);
+  scale.reset();
+  expect(scale.sample(0.14)).toBe(1);
+  expect(scale.sample(0.14)).toBe(1);
+});

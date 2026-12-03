@@ -5,7 +5,7 @@ import type { Target, Mode } from "../engine/navigation";
 import { system as defaultSystem } from "../engine/system";
 import { frost } from "../../examples/frost";
 import { bindInput } from "../engine/input";
-import { Opening, shouldOpen } from "./Opening";
+import { Opening, shouldOpen, opening as openingSettings } from "./Opening";
 import { Icon } from "../Icon";
 
 const paths = {
@@ -78,6 +78,32 @@ export function Explorer() {
   const finishOpening = useCallback(() => setOpening(false), []);
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<SpaceEngine | null>(null);
+  const slowDraw = useRef(false);
+  const expand = useCallback((progress: number) => {
+    const e = engine.current;
+    if (!e) return;
+    const el = e.canvas;
+    // Choose once per shot. On very slow graphics paths, expanding the
+    // already drawn frame avoids blocking Skip with repeated GPU work.
+    el.dataset.expansion ??= slowDraw.current ? "composite" : "scene";
+    if (el.dataset.expansion === "scene")
+      e.setExpansion(progress, openingSettings);
+    else if (progress < 1) {
+      const scale = 1 - (1 - progress) ** 3;
+      const edge = Math.max(0, (progress - 0.68) / 0.32);
+      el.style.transform = "scale(" + scale + ")";
+      el.style.maskImage =
+        "radial-gradient(ellipse closest-side, black " +
+        (51 + 95 * edge) +
+        "%, transparent " +
+        (100 + 98 * edge) +
+        "%)";
+    } else {
+      el.style.transform = "";
+      el.style.maskImage = "";
+    }
+    if (progress === 1) delete el.dataset.expansion;
+  }, []);
   const markers = useRef(new Map<string, HTMLButtonElement>()),
     distances = useRef(new Map<string, HTMLElement>());
   const modal = useRef<HTMLDialogElement>(null),
@@ -258,7 +284,17 @@ export function Explorer() {
       };
       e.setReduced(preference().matches);
       e.snap(read());
+      // Include the browser paint opportunity after submission. Map fetch
+      // time says nothing about how fast the device can animate the scene.
+      const started = performance.now();
       e.advance(0);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (!abort.signal.aborted && !document.hidden)
+            slowDraw.current =
+              performance.now() - started > openingSettings.slowDrawMs;
+        }),
+      );
       setStatus("ready");
     }
     start().catch(fail);
@@ -469,6 +505,7 @@ export function Explorer() {
         <Opening
           ready={status === "ready"}
           progress={progress}
+          expand={expand}
           finish={finishOpening}
           simple={() => switchView("simple")}
         />

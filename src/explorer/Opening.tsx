@@ -2,7 +2,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { openingDefaults, playBigBang } from "../engine/intro";
 
 // Host policy lives here. Other apps can use the effect without this UI.
-export const opening = { ...openingDefaults };
+export const opening = {
+  ...openingDefaults,
+  // If even the initial draw takes this long to present, reuse that frame.
+  // Set to Infinity to always run the full 3D expansion.
+  slowDrawMs: 1400,
+};
 const seen = "orbital.big-bang.seen";
 
 export function shouldOpen() {
@@ -21,11 +26,13 @@ export function shouldOpen() {
 export function Opening({
   ready,
   progress,
+  expand,
   finish,
   simple,
 }: {
   ready: boolean;
   progress: number;
+  expand: (progress: number) => void;
   finish: () => void;
   simple: () => void;
 }) {
@@ -41,7 +48,8 @@ export function Opening({
       }
     }
     const animation = playBigBang(surface.current!, {
-      minimumDuration: opening.minimumDuration,
+      ...opening,
+      onExpansion: expand,
       onFinish: finish,
       onPhase: (phase) => setWaiting(phase === "hold"),
     });
@@ -64,7 +72,7 @@ export function Opening({
       animation.dispose();
       effect.current = null;
     };
-  }, [finish]);
+  }, [finish, expand]);
   useLayoutEffect(() => {
     effect.current?.update(progress, ready);
   }, [progress, ready]);

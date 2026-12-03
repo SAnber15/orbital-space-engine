@@ -42,8 +42,10 @@ Import the animation separately. Position a second, CSS-sized canvas over the re
 ```ts
 import { playBigBang, openingDefaults } from "orbital-space-engine/intro";
 
+const settings = { ...openingDefaults, expansionDuration: 3 };
 const opening = playBigBang(overlayCanvas, {
-  minimumDuration: openingDefaults.minimumDuration, // seconds
+  ...settings,
+  onExpansion: progress => engine.setExpansion(progress, settings),
   onFinish: dismissOverlay,
 });
 
@@ -51,7 +53,23 @@ const opening = playBigBang(overlayCanvas, {
 opening.update(loaded / total, false);
 
 // After selecting the initial pose and successfully calling engine.advance(0)
+engine.play();
 opening.update(1, true);
 ```
 
-The snippets show separate points in your host lifecycle. Remove the overlay in `dismissOverlay`. For Skip, call `opening.dispose()` and dismiss it yourself, keeping a static wait if the world is still loading. Dispose on teardown and failure. Reduced motion ends the effect automatically, including when the preference changes. Hidden tabs pause the clock. The host chooses whether to mount it, allow skipping and remember visits. The explorer uses the exported defaults. The renderer works independently.
+These snippets show separate points in the host lifecycle. Assign `engine` before signaling readiness. The callback begins only after readiness. For a manual render loop call `engine.advance(0)` after each `setExpansion`, including the last update. With `engine.play()` the engine schedules the draw.
+
+Remove the overlay in `dismissOverlay`. For Skip, call `opening.dispose()` and dismiss it yourself. Keep a static wait if loading continues. Dispose the opening before disposing the renderer on failure or teardown. Completion and disposal both send progress one if expansion started. Reduced motion bypasses the effect. Hidden tabs pause it.
+
+| Setting | Default | Effect |
+| --- | ---: | --- |
+| `minimumDuration` | 5 | Minimum buildup in seconds before the readiness check releases the shot |
+| `expansionDuration` | 3 | Seconds for the system to spread and settle after contraction |
+| `explosionIntensity` | 1 | Flash and flare brightness |
+| `starExpansionSpeed` | 1.5 | How early the stars and sky settle |
+| `planetExpansionSpeed` | 1 | How early body groups settle |
+| `cameraMovement` | true | Move the camera forward into its final pose |
+
+The host uses `enabled`, `allowSkip` and `playOnEveryVisit` for its UI and replay policy. The standalone renderer adds no opening unless the host opts in.
+
+All configured bodies take part automatically. Rings, atmosphere and debris inherit their parent's motion. For custom objects, pass `objects: [stationGroup]` in the second argument to `setExpansion`. Supply centered, transformable groups directly under `engine.scene` and omit descendants. To vary one group's pace, supply `speedFor: root => root === stationGroup ? 0.7 : 1`. Keep navigation inactive until the shot ends.
