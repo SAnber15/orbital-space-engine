@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050811" />
+    <meta
+      name="description"
+      content="Explore a three-dimensional star system. Look around, fly between planets and inspect their surfaces from orbit."
+    />
+    <link rel="icon" href="/orbit.svg" />
+    <title>Orbital Space Engine</title>
+    <style>
+      body {
+        margin: 0;
+        background: #050811;
+        color: white;
+        font-family: system-ui, sans-serif;
+      }
+      .first {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        min-height: 100svh;
+      }
+      .seed {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #040510;
+        border: 2px solid #fff;
+        box-shadow:
+          0 0 10px #fff,
+          0 0 32px #86ceff,
+          0 0 80px #5f76ff;
+        animation: pulse 1.45s ease-in-out infinite alternate;
+      }
+      @keyframes pulse {
+        to {
+          box-shadow:
+            0 0 16px white,
+            0 0 48px #a8efff,
+            0 0 120px #676bff;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .seed {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main class="first">
+        <div class="seed"></div>
+        <p role="status">Opening the star system…</p>
+        <noscript
+          >Enable JavaScript for the interactive map or its simple
+          view.</noscript
+        >
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
