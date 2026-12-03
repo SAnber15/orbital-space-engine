@@ -16,6 +16,7 @@ import { validateSystem, type System } from "./system.js";
 import { skyExposure } from "./lighting.js";
 import { loadTextures } from "./textures.js";
 import { sunlightAt } from "./views.js";
+import { RenderScale } from "./resolution.js";
 import { solarRadius } from "./skyShaders.js";
 
 export type Marker = { x: number; y: number; visible: boolean; km: number };
@@ -49,6 +50,8 @@ export class SpaceEngine {
     remainingKm: 0,
     altitudeKm: 0,
   };
+  private readonly scale = new RenderScale();
+  private density = 1;
   private width = 1;
   private height = 1;
   private time = 0;
@@ -163,9 +166,8 @@ export class SpaceEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.nav.resize(this.camera.aspect);
-    this.renderer.setPixelRatio(
-      Math.min(dpr, 1.8, Math.sqrt(3600000 / (width * height))),
-    );
+    this.density = Math.min(dpr, 1.8, Math.sqrt(3600000 / (width * height)));
+    this.renderer.setPixelRatio(this.density * this.scale.value);
     this.renderer.setSize(width, height, false);
     this.invalidate();
   }
@@ -199,6 +201,7 @@ export class SpaceEngine {
   }
   setReduced(value: boolean) {
     this.nav.setReduced(value);
+    if (value) this.fullResolution();
     this.invalidate();
   }
   pick(clientX: number, clientY: number): Target {
@@ -282,6 +285,7 @@ export class SpaceEngine {
   }
   advance(dt: number) {
     if (this.disposed) return;
+    if (!this.playing && this.scale.value < 1) this.fullResolution();
     const changed = this.nav.tick(dt);
     if (this.nav.reduced && !changed && !this.dirty) return;
     if (!this.nav.reduced) this.time += dt;
@@ -324,6 +328,13 @@ export class SpaceEngine {
       this.events.arrived?.(target);
     }
   }
+  private fullResolution() {
+    this.scale.reset();
+    if (this.renderer.getPixelRatio() !== this.density) {
+      this.renderer.setPixelRatio(this.density);
+      this.dirty = true;
+    }
+  }
   private loop = (now: number) => {
     this.raf = 0;
     if (this.disposed) return;
@@ -332,6 +343,11 @@ export class SpaceEngine {
         ? Math.min(0.15, Math.max(0, (now - this.previous) / 1000))
         : 0;
       this.previous = now;
+      if (!this.nav.reduced) {
+        const ratio = this.density * this.scale.sample(dt);
+        if (ratio !== this.renderer.getPixelRatio())
+          this.renderer.setPixelRatio(ratio);
+      }
       this.advance(dt);
       if (!this.nav.reduced && this.playing && !this.raf)
         this.raf = requestAnimationFrame(this.loop);
@@ -340,6 +356,7 @@ export class SpaceEngine {
     }
   };
   play() {
+    if (!this.playing) this.fullResolution();
     this.playing = true;
     this.invalidate();
   }

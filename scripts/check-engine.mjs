@@ -95,9 +95,49 @@ try {
     const lit = await render([]),
       eclipsed = await render([moon]),
       restored = await render([]);
-    return { lit, eclipsed, restored };
+    // Supply a deterministic slow browser clock. Verify the real drawing
+    // buffer changes while picking stays aligned with the CSS viewport.
+    const engine = await SpaceEngine.open(
+      canvas,
+      { ...system, home: [0, 0, 6], bodies: [world] },
+      new AbortController().signal,
+    );
+    const original = window.requestAnimationFrame;
+    let step;
+    try {
+      engine.snap("stone");
+      engine.resize(480, 320, 1);
+      window.requestAnimationFrame = (callback) => {
+        step = callback;
+        return 1;
+      };
+      engine.play();
+      for (let i = 1; i <= 25; i++) step(i * 80);
+      const width = canvas.width;
+      const box = canvas.getBoundingClientRect();
+      const picked = engine.pick(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      engine.setReduced(true);
+      step(2100);
+      return {
+        lit,
+        eclipsed,
+        restored,
+        width,
+        picked,
+        staticWidth: canvas.width,
+      };
+    } finally {
+      window.requestAnimationFrame = original;
+      engine.dispose();
+    }
   });
   assert.deepEqual(errors, []);
+  assert.equal(readings.width, 240);
+  assert.equal(readings.picked, "stone");
+  assert.equal(readings.staticWidth, 480);
   assert.ok(
     readings.lit > 20 && readings.eclipsed < 0.7 * readings.lit,
     JSON.stringify(readings),

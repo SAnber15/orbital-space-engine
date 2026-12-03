@@ -1,15 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
 const btn = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
-const ready = async (p: Page, url = "/") => {
-  await p.goto(url);
+const rendered = async (p: Page) => {
   await expect(p.locator("main")).toHaveAttribute("data-state", "ready", {
     timeout: 25000,
   });
 };
-const at = (p: Page, id: string) =>
+const ready = async (p: Page, url = "/") => {
+  await p.goto(url);
+  await rendered(p);
+};
+const at = (p: Page, id: string, timeout = 25000) =>
   expect(p.locator("main")).toHaveAttribute("data-location", id, {
-    timeout: 180000,
+    timeout,
   });
 async function visit(p: Page, name: string) {
   await btn(p, "Destinations").click();
@@ -31,7 +34,7 @@ test("first-person default, sphere picking, interrupted and completed continuous
   await btn(p, "Cancel").click();
   await at(p, "home");
   await btn(p, "Fly to Halo").click();
-  await at(p, "halo");
+  await at(p, "halo", 180000);
   await expect(p).toHaveURL(/#\/world\/halo$/);
   await btn(p, "Ring pass").click();
   await btn(p, "Skip").click();
@@ -207,6 +210,8 @@ test("mixed planet layers use the normal picker, ring camera, links and removal"
   await p.emulateMedia({ reducedMotion: "reduce" });
   const errors: string[] = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  // This journey opens three WebGL scenes, including a cold direct reload.
+  test.setTimeout(120000);
   await ready(p, "/?system=lab");
   await visit(p, "Frost");
   await at(p, "frost");
@@ -214,6 +219,8 @@ test("mixed planet layers use the normal picker, ring camera, links and removal"
   await btn(p, "Ring pass").click();
   await expect(btn(p, "Wide orbit")).toBeVisible();
   await p.reload();
+  await rendered(p);
+  await at(p, "frost");
   await expect(btn(p, "Ring pass")).toBeVisible();
   await ready(p, "/#/world/frost");
   await at(p, "home");
