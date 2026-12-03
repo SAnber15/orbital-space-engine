@@ -1,10 +1,10 @@
 # Using Orbital
 
-The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebGL 2, Three.js and the configured image URLs. No React, router, service or game rules are required. The [explorer](../src/explorer/Explorer.tsx) is one host. The last [browser test](../tests/explorer.spec.ts) uses an empty page, a fifth body and its own clock.
+The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebGL 2, Three.js and the configured image URLs. No React, router, service or game rules are required. The [explorer](../src/explorer/Explorer.tsx) is one host. A [browser test](../tests/explorer.spec.ts) uses an empty page, a fifth body and its own clock.
 
 ## Mount in another host
 
-This example assumes a module in `src/`, a sized canvas with `touch-action: none`, and the included `public/art` directory served at `/art`. When moving the source into another project, copy the engine directory and artwork, install compatible Three.js and TypeScript types, and adjust the asset URLs if needed. There is no published package.
+This example assumes a module in `src/`, a sized canvas with `touch-action: none`, and the included `public/art` directory served at `/art`. For another project, build the [private local package](local-package.md) and import these symbols from `orbital-space-engine`. There is no registry publication. The package exposes the same public entry as [index.ts](../src/engine/index.ts).
 
 ```ts
 import { SpaceEngine } from "./engine/engine";
@@ -48,6 +48,7 @@ Catch rejected opens in the caller. Abort the signal to cancel startup. After op
 - `travel(id)` flies to orbit. `travel(id, true)` flies to the close pass. `travel(null)` goes home. A second request during a flight returns false. `skip()` finishes, `cancel()` restores the source view and `snap(id)` changes location immediately without an arrival event. Use valid IDs. Commit history on `arrived` after rendering.
 - `nav.rotate(dx, dy)` accepts radians. `nav.zoom(logFactor)` accepts a signed logarithmic step. `nav.setMode("look" | "orbit")` changes the inspection pivot at a body. Call `invalidate()` after direct input or scene edits so an idle reduced-motion view redraws. `setReduced(true)` settles active travel and freezes autonomous movement.
 - `progress(loaded, total)` counts decoded unique maps. `frame(state)` provides projected CSS pixel positions relative to the canvas, visibility, distance to surface, altitude and flight progress. The engine reuses the frame and markers. Copy values you retain. `pick` takes viewport client coordinates and returns the hit body ID or null.
+- In the browser loop the renderer caps density at 1.8 and the drawing buffer at 3.6 million pixels. Sustained slow callbacks can reduce both dimensions to 75% and then 50%. Fast intervals gradually restore detail. CSS layout and picking stay at the same scale. Manual stepping and reduced motion bypass this adjustment.
 - Opening validates the system and loads its maps together. A failed request cancels its siblings. Draw the first frame before reporting visual readiness. On context loss, dispose, offer a fresh canvas and reopen or provide a simple alternative. The supplied UI also handles deep links and history outside the engine.
 
 ## Add a world
@@ -69,8 +70,33 @@ IDs start with a lowercase letter and use lowercase letters, digits and hyphens.
 
 The presets are `ocean`, `ringed`, `ember` and `ice`. Each supplies shaders, a close view and default maps. Override images with `maps: { terrain, detail, thumbnail }` using local URLs. The thumbnail is optional. Match the [generator](../src/scene/art/generate.py) and [surface shader](../src/engine/materials/surface.ts). Terrain is a longitude-wrapped color map. Ocean detail uses red for land, green for weather and blue for relief. Rocky and icy shading use blue relief. Ring detail is a radial strip with density in red. The system sky is directional. The visible sun is a light source and cannot be visited.
 
+## Planet features
+
+Start from a surface preset and override only the layers you need in `features`. See [Frost](../examples/frost.ts), [feature resolution](../src/engine/features.ts) and the [development example](http://127.0.0.1:5173/?system=lab#/world/frost). Remove the query to restore the ordinary four worlds. Each body can have its own map URLs and layer settings. The engine shares maps by URL.
+
+| Option | Meaning |
+| --- | --- |
+| `surface` on the body | `ocean`, `ember`, `ice` or `ringed`. The last name preserves the v3 banded gas preset. Set `features.rings: false` for a bare gas giant. |
+| `atmosphere` | Boolean or partial object. Set RGB molecular optical `depth`, `aerosol` depth and fractional scale `height` (0.0003–0.008). Densities are artistic controls. |
+| `clouds` | Boolean or partial object. Requires atmosphere. Defaults on for ocean. Choose `coverage` (0–1 weather threshold control), `density` (0.1–3), `height` (0.001–0.015 radii to the top) and `map` (green channel). Custom non-ocean weather defaults to the ocean weather map. |
+| `rings` | Boolean or partial object. Choose `map` (radial optical depth) and `debris` (individual fragments). Enables ring framing, the ring pass and wider camera clearance for any surface. |
+| `relief` | 0–2. Scales displacement and relief shading. Zero gives a smooth silhouette. Gas uses zero. |
+| `tint` | Linear RGB multipliers, each 0–4, applied beneath optional weather. |
+| `inclination`, `tilt` | X and Z angles in radians in Three.js ZXY order, shared by rings and camera. |
+| `longitude`, `spin` | Initial sampling angle in radians and angular speed in radians per second. Negative speed reverses rotation. |
+
+Use `false` to remove a layer or `true` to enable its defaults. For example, a bare rocky moon can use `features: { atmosphere: false, relief: 1.3 }`. Disabling atmosphere also disables inherited ocean weather. Explicit clouds without atmosphere are rejected. Keep custom image URLs available to the browser and use a separate texture for radial ring data. A custom gas body can still supply the legacy ring strip in `maps.detail`.
+
+The engine validates input, resolves the map set and creates one material combination per body at open. Camera clearance and close framing follow the resolved rings. Thumbnails are simple preset illustrations. Supply a matching custom thumbnail for a mixed world when needed.
+
+## Rendering and flight
+
+Aster integrates cloud density along view rays and samples toward the light for self-shadowing and ground shadows. The same density field extends above the silhouette. Thin cirrus moves separately. Rocky and icy bodies displace mesh vertices with the height map, then shade finer features and sample the local terrain horizon. Gas belts include a sheared oval storm. The sky responds to bright bodies and glare. Other bodies can cast a penumbra across a surface. This uses a finite apparent sun and fixed positions.
+
+At desktop aspect the opening flights take about 13.5–17.4 simulation seconds. Local passes take roughly nine seconds. Curved paths spend time according to apparent growth, turn and nearby clearance. The camera tracks slightly behind the turn, limits lens changes and eases into drift. Cancel restores the source pose. Skip and reduced motion remain available.
+
 ## Limits and next work
 
 This is a single bounded system with fixed body centers, spinning surfaces, a distant sky and time-compressed flights. Aster measures 6,371 km in radius and Halo 51,000 km. Separations, debris sizes, drift and lighting are art-directed. The camera stays outside the surfaces. There is no gravitational simulation, surface collision for game actors, terrain streaming, floating origin or arbitrary astronomical scale support.
 
-For greater realism, start with one low pass. Add distance-dependent terrain detail, cloud height and shadows, then compare grazing views and frame times on a physical phone. Profile memory before loading more full-resolution maps. Larger moving systems will also need time-dependent positions, camera-relative coordinates and streaming.
+For greater realism, compare a low pass with reference footage, stream sharper near-surface geometry, refine multiple scattering and measure sustained frame times on a physical phone. Profile memory before loading more full-resolution maps. Larger moving systems will also need time-dependent positions, camera-relative coordinates and streaming.
