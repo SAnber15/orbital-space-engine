@@ -18,7 +18,10 @@ export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const release = bindInput(canvas, engine.nav, (x, y) => {
     const id = engine.pick(x, y);
     if (id) engine.travel(id);
-  }, () => engine.invalidate());
+  }, () => engine.invalidate(), (x, y) => {
+    const hit = engine.surfaceAt(x, y);
+    if (hit) engine.inspect(hit.id, hit.direction);
+  });
   engine.setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches);
   engine.play();
   return () => {
@@ -29,9 +32,13 @@ export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
 }
 ```
 
+The example enables single-click travel and double-click or double-tap inspection. Provide keyboard controls in your host. Pass the center of the canvas in viewport coordinates to `surfaceAt` for a keyboard equivalent. Call `engine.travel(id)` to return to wide orbit. Use `engine.cancel()` or `engine.skip()` during travel.
+
+The default transfer takes 3 seconds and a view change on the same body takes 1.5 seconds. Override either per instance with the fifth argument, for example `SpaceEngine.open(canvas, system, signal, events, { travel: { transferSeconds: 4 } })`. The main package exports `travelSettings`, `cameraSettings`, `inputSettings`, `renderSettings`, `qualitySettings` and `openingDefaults`. Read `engine.renderStats` after drawing to inspect cost.
+
 Catch startup failures and provide alternatives in the host. Pass an events object as the fourth argument to receive progress, projected markers, arrivals and graphics errors. For your own clock, omit `play()` and call `advance(secondsSincePreviousFrame)`. The engine owns camera transforms. Your project owns its UI, history, gameplay and any additional scene objects.
 
-A body selects a base surface and can override `features`. For example, use `surface: "ice"` with `features: { rings: { debris: false }, clouds: { coverage: 0.37 }, relief: 1.3 }`. Use `validateSystem` before opening and `resolvePlanet` to inspect the merged options. Reopen to replace the system. The repository includes a complete fifth-world example and integration tests.
+A moon can specify an existing `parentId`. Its center uses the same absolute coordinates as a planet. A body selects a base surface and can override `features`. For example, use `surface: "ice"` with `features: { rings: { debris: false }, clouds: { coverage: 0.37 }, relief: 1.3 }`. Use `validateSystem` before opening and `resolvePlanet` to inspect the merged options. Reopen to replace the system. The repository includes an optional extra world and integration tests.
 
 This is a bounded visual engine. Body centers are fixed. Flight paths use clearance envelopes. Gravity, collisions for game actors, arbitrary astronomical scales and surface traversal are outside its current model. Artwork and source remain private pending licensing decisions.
 

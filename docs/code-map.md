@@ -2,6 +2,12 @@
 
 Start the explorer with `npm run dev`. For most changes, start with [settings](../src/engine/settings.ts), the [world catalog](../src/engine/catalog.ts) or the [explorer interface](../src/explorer/Explorer.tsx). The reusable renderer lives in `src/engine`. The React example that runs it lives in `src/explorer`.
 
+## Three common edits
+
+1. **Change flight speed.** Set `transferSeconds` and `localSeconds` in [cameraSettings.ts](../src/engine/cameraSettings.ts). Lower numbers are faster. A single host can [override them at open](engine.md#change-travel-speed).
+2. **Add a planet or moon.** Copy a body in [catalog.ts](../src/engine/catalog.ts), give it a unique ID and place it clear of neighbors. Pick a surface and override only the layers you want. For a moon, set `parentId` to another body ID. All centers use the same coordinates. Remove or reassign children when removing a parent. See the [worked example](engine.md#add-a-world).
+3. **Reduce rendering cost.** Start with `renderSettings` and `qualitySettings` in [settings.ts](../src/engine/settings.ts). This module also exports input, camera, travel and opening defaults. Check `engine.renderStats` for the current scale, triangle count and draw calls. Compare the [two measured renders](v6/README.md).
+
 ## Edit by task
 
 | I want to change… | Start here | What it controls |
@@ -13,14 +19,16 @@ Start the explorer with `npm run dev`. For most changes, start with [settings](.
 | Globe construction | [planets.ts](../src/engine/planets.ts) · [ringField.ts](../src/engine/ringField.ts) | Geometry, uniforms, tilted groups and ring fragments |
 | Shading | [air](../src/engine/materials/air.ts) · [weather](../src/engine/materials/weather.ts) · [terrain](../src/engine/materials/terrain.ts) · [surface](../src/engine/materials/surface.ts) | Atmosphere, cloud volumes, ground detail and the final combination |
 | Sun and sky | [lighting.ts](../src/engine/lighting.ts) · [sky.ts](../src/engine/sky.ts) · [skyShaders.ts](../src/engine/skyShaders.ts) | Eclipses, exposure, star placement, glare and trails |
+| Ocean, bands and rings | [ocean](../src/engine/materials/ocean.ts) · [gas](../src/engine/materials/gas.ts) · [rings](../src/engine/materials/rings.ts) · [sampling](../src/engine/materials/sampling.ts) | Surface-specific lighting, storms, ring shadows and shared texture sampling |
 | Camera framing | [views.ts](../src/engine/views.ts) | Home, orbit and low views, rotation and zoom |
 | Trip behavior | [navigation.ts](../src/engine/navigation.ts) · [flight.ts](../src/engine/flight.ts) | Camera state, interruption, curve planning, clearance and easing |
+| Surface inspection | [picking.ts](../src/engine/picking.ts) · [engine.ts](../src/engine/engine.ts) · [views.ts](../src/engine/views.ts) | Nearest globe hit, held longitude and close camera pose |
 | Drag, tap, pinch and wheel | [input.ts](../src/engine/input.ts) | Pointer gestures and cleanup |
-| Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) | Pixel limits and adaptation under load |
+| Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) · [geometry.ts](../src/engine/geometry.ts) | Pixel limits and adaptation under load |
 | Opening | [settings](../src/engine/settings.ts) · [clock](../src/engine/intro.ts) · [light](../src/engine/lightField.ts) · [expansion](../src/engine/expansion.ts) | Timing, readiness, spiral and temporary 3D transforms |
-| Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) | Replay policy, accessibility and opening controls |
+| Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) · [openingScene.ts](../src/explorer/openingScene.ts) | Replay policy, accessibility and opening controls |
 | Labels | [markers.ts](../src/engine/markers.ts) · [mountScene.ts](../src/explorer/mountScene.ts) | Project 3D positions to CSS pixels, check visibility and update the DOM |
-| Links and destination data | [destinations.ts](../src/explorer/destinations.ts) | Resolve URLs, thumbnails, history and the development example |
+| Links and destination data | [destinations.ts](../src/explorer/destinations.ts) · [DestinationList.tsx](../src/explorer/DestinationList.tsx) | Resolve URLs, thumbnails, history and the development example |
 | Buttons, keyboard and styles | [Explorer.tsx](../src/explorer/Explorer.tsx) · [Controls.tsx](../src/explorer/Controls.tsx) · [Glyph.tsx](../src/explorer/Glyph.tsx) · [explorer.css](../src/explorer/explorer.css) | Screen state, shortcuts, help, icons and responsive layout |
 | Library exports | [index.ts](../src/engine/index.ts) · [package script](../scripts/package-engine.mjs) | Public API, declarations, separate opening entry and copied maps |
 

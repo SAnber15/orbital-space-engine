@@ -2,7 +2,7 @@
 
 Explore a fictional star system in WebGL 2. The TypeScript and Three.js engine owns the camera and scene. A React example provides controls, deep links and a simple view.
 
-![Orbital rendered in the browser](docs/preview.jpg)
+![Orbital rendered in the browser](docs/v6/sunrise.jpg)
 
 ## Run locally
 
@@ -20,3 +20,4 @@ Run `npm test` for unit tests and `npm run build` for a type-checked production 
 - [Engine guide](docs/engine.md)
 - [Embed the package](docs/local-package.md)
 - [Code map](docs/code-map.md)
+- [Walkthrough and measurements](docs/v6/README.md)

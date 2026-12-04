@@ -1,0 +1,49 @@
+{
+  "samplesPerRoute": 600,
+  "runs": [
+    {
+      "aspect": 1.6,
+      "routes": 90,
+      "fromHome": {
+        "aster": 3,
+        "halo": 3,
+        "ember": 3,
+        "lyra": 3,
+        "selene": 3,
+        "rime": 3
+      },
+      "closePass": {
+        "aster": 1.5,
+        "halo": 1.5,
+        "ember": 1.5,
+        "lyra": 1.5,
+        "selene": 1.5,
+        "rime": 1.5
+      },
+      "peakDegreesPerSecond": 149.51,
+      "minimumMarginKm": 22.95
+    },
+    {
+      "aspect": 0.46208530805687204,
+      "routes": 90,
+      "fromHome": {
+        "aster": 3,
+        "halo": 3,
+        "ember": 3,
+        "lyra": 3,
+        "selene": 3,
+        "rime": 3
+      },
+      "closePass": {
+        "aster": 1.5,
+        "halo": 1.5,
+        "ember": 1.5,
+        "lyra": 1.5,
+        "selene": 1.5,
+        "rime": 1.5
+      },
+      "peakDegreesPerSecond": 142.33,
+      "minimumMarginKm": 22.95
+    }
+  ]
+}

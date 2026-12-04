@@ -1,12 +1,12 @@
 # Using Orbital
 
-The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebGL 2, Three.js and the configured image URLs. No React, router, service or game rules are required. The [explorer](../src/explorer/Explorer.tsx) is one host. A [browser test](../tests/explorer.spec.ts) uses an empty page, a fifth body and its own clock.
+The engine lives in [src/engine](../src/engine). It needs a browser canvas, WebGL 2, Three.js and the configured image URLs. No React, router, service or game rules are required. The [explorer](../src/explorer/Explorer.tsx) is one host. A [browser test](../tests/explorer.spec.ts) uses an empty page, an extra body and its own clock.
 
 ## Optional startup sequence
 
 The explorer draws the initial point, inward spiral and flash on a temporary transparent canvas. The outgoing streaks belong to the stars in the 3D sky. Planet surfaces block them and translucent rings filter them. The lighter presentation omits outgoing streaks because it has no separate depth information. During release, the same clock drives the real 3D renderer. The package exposes it separately as `orbital-space-engine/intro`. Importing the renderer alone adds no delay or startup UI. See the [integration notes](local-package.md#optional-opening).
 
-The [defaults](../src/engine/openingSettings.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
+The [defaults](../src/engine/settings.ts) enable the sequence on every full visit, permit Skip and set `minimumDuration` to five seconds. Override these in [Opening.tsx](../src/explorer/Opening.tsx). Setting `playOnEveryVisit` to false remembers the first start in local storage where available. Returning to 3D and retrying always bypass the opening. The browser motion preference takes priority. The host keeps navigation inactive until the animation ends or is bypassed and a frame exists.
 
 The host measures the initial draw through two browser animation callbacks. When this exceeds `slowDrawMs` in [Opening.tsx](../src/explorer/Opening.tsx), the host scales the prepared canvas under the same flash, with a soft mask that opens to the edges. The default threshold is 1400 ms. Set it to `Infinity` to always use independent 3D motion or zero to prefer the lighter path. Map download time is excluded. This heuristic can also respond to a one-time compilation stall. It applies only during startup.
 
@@ -37,7 +37,10 @@ export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
   const unbind = bindInput(canvas, engine.nav, (x, y) => {
     const id = engine.pick(x, y);
     if (id) engine.travel(id);
-  }, () => engine.invalidate());
+  }, () => engine.invalidate(), (x, y) => {
+    const hit = engine.surfaceAt(x, y);
+    if (hit) engine.inspect(hit.id, hit.direction);
+  });
   engine.setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches);
   engine.play();
   return {
@@ -53,6 +56,24 @@ export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
 
 Catch rejected opens in the caller. Abort the signal to cancel startup. After opening, call the returned cleanup on teardown, including when a pending mount completes after its host has gone away. For a full application, expose keyboard alternatives, react to changes in motion preferences, pause on hidden tabs and offer recovery. The explorer shows these patterns.
 
+## Change travel speed
+
+Edit `travelSettings` in [cameraSettings.ts](../src/engine/cameraSettings.ts) for project defaults. The [settings entry](../src/engine/settings.ts) and public package export the same values. Supply positive seconds. Shorter times mean faster movement. Override either duration when opening an instance.
+
+```ts
+const engine = await SpaceEngine.open(canvas, system, signal, {}, {
+  travel: { transferSeconds: 4, localSeconds: 2 },
+});
+```
+
+The defaults are 3 seconds between different bodies or Home and 1.5 seconds for a view change on the same body. Direct links open immediately. The browser host pauses hidden tabs. Rendering stalls can skip intermediate frames. Independent callers can pass the same partial durations to `new Navigation(system, aspect, overrides)`. The opening clock is separate.
+
+## Inspect a surface
+
+`surfaceAt(clientX, clientY)` returns the nearest reference globe hit or null. Pass its ID and outward world direction to `inspect`. The camera looks down on the selected area and holds surface rotation there while cloud motion continues. A ringed body uses a longer lens from outside its ring envelope. Skip, Cancel and reduced motion follow the ordinary travel path. The URL records the body. Reload restores wide orbit. A click on a ring can select the body, but only a globe hit has a surface direction. The mathematical sphere ignores small height offsets at ridges.
+
+Supply the optional fifth callback to `bindInput` to distinguish double taps and double clicks. With it, a single canvas pick waits up to 300 ms for a second tap. Labels and picker buttons remain immediate. Without it, the four-argument API still picks immediately.
+
 ## Ownership and timing
 
 - Use `play()` and `pause()` for the browser loop. For a game loop, omit `play()` and call `advance(deltaSeconds)` once per frame with a nonnegative step. This updates the camera, draws the scene and delivers events. Only run one clock. In manual mode handle thrown rendering errors in the host.
@@ -60,17 +81,19 @@ Catch rejected opens in the caller. Abort the signal to cancel startup. After op
 - `travel(id)` flies to orbit. `travel(id, true)` flies to the close pass. `travel(null)` goes home. A second request during a flight returns false. `skip()` finishes, `cancel()` restores the source view and `snap(id)` changes location immediately without an arrival event. Use valid IDs. Commit history on `arrived` after rendering.
 - `nav.rotate(dx, dy)` accepts radians. `nav.zoom(logFactor)` accepts a signed logarithmic step. `nav.setMode("look" | "orbit")` changes the inspection pivot at a body. Call `invalidate()` after direct input or scene edits so an idle reduced-motion view redraws. `setReduced(true)` settles active travel and freezes autonomous movement.
 - `progress(loaded, total)` counts decoded unique maps. `frame(state)` provides projected CSS pixel positions relative to the canvas, visibility, distance to surface, altitude and flight progress. The engine reuses the frame and markers. Copy values you retain. `pick` takes viewport client coordinates and returns the hit body ID or null.
-- In the browser loop the renderer caps density at 1.8 and the drawing buffer at 3.6 million pixels. Sustained slow callbacks can reduce both dimensions to 75% and then 50%. Fast intervals gradually restore detail. CSS layout and picking stay at the same scale. Manual stepping and reduced motion bypass this adjustment.
+- In the browser loop the renderer caps density at 1.8 and the drawing buffer at 3.6 million pixels. Sustained slow callbacks can reduce both dimensions to 75% and then 50%. Fast intervals gradually restore detail. CSS layout and picking stay at the same scale. The [geometry pool](../src/engine/geometry.ts) reuses spheres by resolution. Projected size and render scale select mesh detail and shader sampling. `renderStats` reports scale, triangles and calls from the last draw. Manual stepping and reduced motion use full buffer scale.
 - Opening validates the system and loads its maps together. A failed request cancels its siblings. Draw the first frame before reporting visual readiness. On context loss, dispose, offer a fresh canvas and reopen or provide a simple alternative. The supplied UI also handles deep links and history outside the engine.
 
 ## Add a world
 
-Add this entry to `system.bodies` in [system.ts](../src/engine/system.ts). Refresh and use Destinations or `/#/world/test-moon`. Remove the entry and refresh to reverse it. An unrecognized link opens the system view.
+Add this entry to `system.bodies` in [catalog.ts](../src/engine/catalog.ts). Refresh and use Destinations or `/#/world/test-moon`. Remove the entry and refresh to reverse it. An unrecognized link opens the system view.
 
 ```ts
 {
   id: "test-moon",
   name: "Moon",
+  parentId: "lyra",
+  features: { atmosphere: false, saturation: 0.15 },
   surface: "ember",
   center: [90, 50, 130],
   radius: 3.39,
@@ -79,6 +102,8 @@ Add this entry to `system.bodies` in [system.ts](../src/engine/system.ts). Refre
 ```
 
 IDs start with a lowercase letter and use lowercase letters, digits and hyphens. Give each body a unique ID, positive radius and nonzero outward arrival direction. Positions are right-handed, Y up. One unit is 1,000 km. Keep Home and inspection paths clear of neighbors. Validation rejects overlaps and navigation checks available orbit space. Inspect new routes at wide and tall aspects. Treat the system as fixed for one engine instance and reopen to change the catalog.
+
+Leave out `parentId` for a planet. It describes a moon relationship for the picker and scale readout. Centers remain fixed and absolute. Parent IDs must exist and form no cycles. Remove or reassign moons before removing their parent. Use a body-level `thumbnail` URL to customize the picker without replacing surface maps.
 
 The presets are `ocean`, `ringed`, `ember` and `ice`. Each supplies shaders, a close view and default maps. Override images with `maps: { terrain, detail, thumbnail }` using local URLs. The thumbnail is optional. Match the [generator](../src/scene/art/generate.py) and [surface shader](../src/engine/materials/surface.ts). Terrain is a longitude-wrapped color map. Ocean detail uses red for land, green for weather and blue for relief. Rocky and icy shading use blue relief. Ring detail is a radial strip with density in red. The system sky is directional. The visible sun is a light source and cannot be visited.
 
@@ -93,6 +118,7 @@ Start from a surface preset and override only the layers you need in `features`.
 | `clouds` | Boolean or partial object. Requires atmosphere. Defaults on for ocean. Choose `coverage` (0–1 weather threshold control), `density` (0.1–3), `height` (0.001–0.015 radii to the top) and `map` (green channel). Custom non-ocean weather defaults to the ocean weather map. |
 | `rings` | Boolean or partial object. Choose `map` (radial optical depth) and `debris` (individual fragments). Enables ring framing, the ring pass and wider camera clearance for any surface. |
 | `relief` | 0–2. Scales displacement and relief shading. Zero gives a smooth silhouette. Gas uses zero. |
+| `saturation` | 0 for grayscale through 1 for the original surface color, before tint. |
 | `tint` | Linear RGB multipliers, each 0–4, applied beneath optional weather. |
 | `inclination`, `tilt` | X and Z angles in radians in Three.js ZXY order, shared by rings and camera. |
 | `longitude`, `spin` | Initial sampling angle in radians and angular speed in radians per second. Negative speed reverses rotation. |
@@ -105,7 +131,7 @@ The engine validates input, resolves the map set and creates one material combin
 
 Aster integrates cloud density along view rays and samples toward the light for self-shadowing and ground shadows. The same density field extends above the silhouette. Thin cirrus moves separately. Rocky and icy bodies displace mesh vertices with the height map, then shade finer features and sample the local terrain horizon. Gas belts include a sheared oval storm. The sky responds to bright bodies and glare. Other bodies can cast a penumbra across a surface. This uses a finite apparent sun and fixed positions.
 
-At desktop aspect the opening flights take about 13.5–17.4 simulation seconds. Local passes take roughly nine seconds. Curved paths spend time according to apparent growth, turn and nearby clearance. The camera tracks slightly behind the turn, limits lens changes and eases into drift. Cancel restores the source pose. Skip and reduced motion remain available.
+Flights use the [two adjustable durations](#change-travel-speed). Both lens axes have limits. Wide orbits use available distance and portrait framing to fit the subject. Perspective still stretches shapes near frame edges. Curved paths spend time according to apparent growth, turn and nearby clearance. The camera tracks slightly behind the turn, limits lens changes and eases into drift. Cancel restores the source pose. Skip and reduced motion remain available.
 
 ## Limits and next work
 

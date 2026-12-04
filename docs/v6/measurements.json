@@ -1,0 +1,45 @@
+{
+  "chrome": "158.0.8127.108",
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+  "timing": [
+    {
+      "to": "halo",
+      "view": "orbit",
+      "ms": 3008,
+      "animationCallbacks": 181
+    },
+    {
+      "to": "halo",
+      "view": "low",
+      "ms": 1503,
+      "animationCallbacks": 90
+    },
+    {
+      "to": "ember",
+      "view": "orbit",
+      "ms": 3015,
+      "animationCallbacks": 181
+    },
+    {
+      "to": "ember",
+      "view": "inspect",
+      "ms": 1507,
+      "animationCallbacks": 91
+    }
+  ],
+  "full": {
+    "scale": 1,
+    "triangles": 318820,
+    "calls": 12,
+    "width": 960,
+    "height": 600
+  },
+  "constrained": {
+    "scale": 0.5,
+    "triangles": 66340,
+    "calls": 12,
+    "width": 480,
+    "height": 300
+  },
+  "webkit": "27.2"
+}
