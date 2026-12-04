@@ -16,45 +16,22 @@ The sky shader moves the existing star catalogue outward and widens the field sa
 
 ## Mount in another host
 
-This example assumes a module in `src/`, a sized canvas with `touch-action: none`, and the included `public/art` directory served at `/art`. For another project, build the [private local package](local-package.md) and import these symbols from `orbital-space-engine`. There is no registry publication. The package exposes the same public entry as [index.ts](../src/engine/index.ts).
+The [plain TypeScript example](../examples/mount.ts) opens the renderer, binds pointer input, observes the canvas size, follows the motion preference and pauses hidden tabs. A [browser test](../tests/embed.spec.ts) runs it in a blank document. For a separate project, follow the [package instructions](local-package.md).
+
+Give the canvas a CSS size and `touch-action: none`. From a module beside the example, call the helper with a canvas and an abort signal.
 
 ```ts
-import { SpaceEngine } from "./engine/engine";
-import { bindInput } from "./engine/input";
-import { system } from "./engine/system";
+import { mount } from "./mount";
 
-export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
-  const engine = await SpaceEngine.open(canvas, system, signal, {
-    arrived: id => console.info("Arrived", id ?? "home"),
-    failed: error => console.error(error),
-  });
-  const size = () => engine.resize(
-    canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio
-  );
-  const observer = new ResizeObserver(size);
-  observer.observe(canvas);
-  size();
-  const unbind = bindInput(canvas, engine.nav, (x, y) => {
-    const id = engine.pick(x, y);
-    if (id) engine.travel(id);
-  }, () => engine.invalidate(), (x, y) => {
-    const hit = engine.surfaceAt(x, y);
-    if (hit) engine.inspect(hit.id, hit.direction);
-  });
-  engine.setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches);
-  engine.play();
-  return {
-    engine,
-    dispose() {
-      unbind();
-      observer.disconnect();
-      engine.dispose();
-    },
-  };
-}
+const controller = new AbortController();
+const canvas = document.querySelector("canvas")!;
+const engine = await mount(canvas, controller.signal, console.error);
+engine.travel("halo");
+
+// When the host leaves this view, call controller.abort().
 ```
 
-Catch rejected opens in the caller. Abort the signal to cancel startup. After opening, call the returned cleanup on teardown, including when a pending mount completes after its host has gone away. For a full application, expose keyboard alternatives, react to changes in motion preferences, pause on hidden tabs and offer recovery. The explorer shows these patterns.
+Catch startup errors in the host. Expose keyboard alternatives and a fallback when graphics are unavailable. The [explorer](../src/explorer/Explorer.tsx) demonstrates both.
 
 ## Change travel speed
 
@@ -86,17 +63,17 @@ Supply the optional fifth callback to `bindInput` to distinguish double taps and
 
 ## Add a world
 
-Add this entry to `system.bodies` in [catalog.ts](../src/engine/catalog.ts). Refresh and use Destinations or `/#/world/test-moon`. Remove the entry and refresh to reverse it. An unrecognized link opens the system view.
+Add this entry to `system.bodies` in [catalog.ts](../src/engine/catalog.ts). Refresh and use Destinations or `/#/world/vesper`. Remove the entry and refresh to reverse it. An unrecognized link opens the system view.
 
 ```ts
 {
-  id: "test-moon",
-  name: "Moon",
+  id: "vesper",
+  name: "Vesper",
   parentId: "lyra",
-  features: { atmosphere: false, saturation: 0.15 },
+  features: { atmosphere: false, saturation: 0.1, relief: 1.3 },
   surface: "ember",
-  center: [90, 50, 130],
-  radius: 3.39,
+  center: [-215, 74, 28],
+  radius: 1.7,
   approach: [-0.94, 0.29, 0.06],
 }
 ```
@@ -109,7 +86,7 @@ The presets are `ocean`, `ringed`, `ember` and `ice`. Each supplies shaders, a c
 
 ## Planet features
 
-Start from a surface preset and override only the layers you need in `features`. See [Frost](../examples/frost.ts), [feature resolution](../src/engine/features.ts) and the [development example](http://127.0.0.1:5173/?system=lab#/world/frost). Remove the query to restore the ordinary four worlds. Each body can have its own map URLs and layer settings. The engine shares maps by URL.
+Start from a surface preset and override only the layers you need in `features`. See [Frost](../examples/frost.ts), [feature resolution](../src/engine/features.ts) and the [development example](http://127.0.0.1:5173/?system=lab#/world/frost). Remove the query to restore the six standard bodies. Each body can have its own map URLs and layer settings. The engine shares maps by URL.
 
 | Option | Meaning |
 | --- | --- |

@@ -1,0 +1,20 @@
+# Project history
+
+Orbital began as the rendering part of a larger project. This repository follows the engine from its first generated textures through the standalone explorer. The earlier application and its v1 and v2 milestones stay in the original repository. The first standalone milestone is v3.
+
+| Tag | What changed |
+| --- | --- |
+| [v3](https://github.com/SAnber15/orbital-space-engine/tree/v3) | Independent renderer, free look, orbital navigation, direct links and a lightweight fallback |
+| [v4](https://github.com/SAnber15/orbital-space-engine/tree/v4) | Composable planet layers, volumetric weather, terrain displacement, eclipse lighting and a reusable local package |
+| [v5](https://github.com/SAnber15/orbital-space-engine/tree/v5) | A readiness-aware opening that stays animated during long loads |
+| [v6](https://github.com/SAnber15/orbital-space-engine/tree/v6) | Short configurable transfers, surface inspection, two moons, improved shading and adaptive geometry |
+
+Between v5 and v6, the opening began expanding the configured system directly. Star streaks moved into the sky shader so nearby objects could obscure them. See the [v6 walkthrough and measurements](v6/README.md).
+
+## How the history was extracted
+
+The first 16 commits correspond to real changes in the original project. They retain the original authors and author dates. Their subjects describe the engine-specific work. Each carries a `Source-commit` reference to its original revision. The committer dates record the import.
+
+The extraction leaves out unrelated application code, planning material, dependencies and recordings. Setup files and documentation were adapted so the standalone milestones can be built independently. These changes give the commits new Git IDs. The original history remains intact.
+
+Each imported tag was checked with a clean npm install, lint, its unit suite and a production build. The separate engine package was also built at v4, v5 and v6. These local checks used Node 24 and npm 11. See [Contributing](../CONTRIBUTING.md) for current commands.

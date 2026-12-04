@@ -1,6 +1,6 @@
 # Orbital v6 review
 
-[Watch the 34-second walkthrough](flight.webm) · [Find a setting or module](../code-map.md) · [Use the engine](../engine.md)
+[Watch the 34-second walkthrough](flight.webm?raw=true) · [Find a setting or module](../code-map.md) · [Use the engine](../engine.md)
 
 The walkthrough is a local Chrome recording at 1120 × 700 with ordinary motion. It shows the opening, transfers, a moon, inspection on Ember and sunrise above Aster. The app renders these views live.
 
@@ -44,7 +44,7 @@ That draw used 75% fewer pixels and about 79% fewer triangles. Cloud, air and te
 
 ## Reproduce
 
-Use Node 24, npm 11, local Chrome and Playwright WebKit. Start the development server on 5173 and the production preview on 4173 in separate terminals. Run the following from the repository root after installing dependencies.
+Use Node 24, npm 11, local Chrome and Playwright WebKit. Install WebKit with `npx playwright install webkit` after `npm ci`. Start the development server on 5173 and the production preview on 4173 in separate terminals. Run the following from the repository root after installing dependencies.
 
 ```sh
 npm run build

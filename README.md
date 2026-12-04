@@ -1,23 +1,110 @@
 # Orbital Space Engine
 
-Explore a fictional star system in WebGL 2. The TypeScript and Three.js engine owns the camera and scene. A React example provides controls, deep links and a simple view.
+A real-time planetary renderer for the browser. Fly from one world to another, watch sunlight cross the cloud tops, or pick a crater and move the camera directly above it.
 
-![Orbital rendered in the browser](docs/v6/sunrise.jpg)
+[34-second walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
+
+![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/v6/sunrise.jpg)
+
+*Low orbit over Aster, rendered in WebGL 2. All images here are frames from the explorer.*
+
+Orbital uses **TypeScript, Three.js and GLSL**. The engine runs independently of the interface. The included React explorer shows how to add navigation, deep links, loading and recovery around it.
 
 ## Run locally
 
-Use Node 24 and npm 11.
+Use Node.js 24, npm 11 and a WebGL 2 browser. The repository includes all maps. No API keys or backend are needed.
 
 ```sh
+git clone https://github.com/SAnber15/orbital-space-engine.git
+cd orbital-space-engine
 npm ci
 npm run dev
 ```
 
-Open the address Vite prints. Drag to look around, scroll or pinch to zoom, and press **D** to choose a destination. Press **?** for controls.
+Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). For a lightweight view without WebGL, open [Simple view](http://localhost:5173/?view=simple).
 
-Run `npm test` for unit tests and `npm run build` for a type-checked production build.
+**A first flight.** Select **Halo** and try **Ring pass**. Press **D** to visit **Ember**, then double-click a crater. Choose **Wide orbit** to pull back. On touchscreens, drag, pinch and double-tap.
 
-- [Engine guide](docs/engine.md)
-- [Embed the package](docs/local-package.md)
-- [Code map](docs/code-map.md)
-- [Walkthrough and measurements](docs/v6/README.md)
+| Halo · ring shadows | Selene · Aster in the distance |
+| --- | --- |
+| [![Halo and its illuminated rings](docs/v6/halo.jpg)](docs/v6/halo.jpg) | [![The rocky moon Selene in front of Aster](docs/v6/selene.jpg)](docs/v6/selene.jpg) |
+| **Ember · surface inspection** | **Rime · fractured ice** |
+| [![Impact craters viewed from above](docs/v6/terrain.jpg)](docs/v6/terrain.jpg) | [![Rime beside its ringed parent planet](docs/v6/rime.jpg)](docs/v6/rime.jpg) |
+
+<details>
+<summary>Controls and accessibility</summary>
+
+| Action | Input |
+| --- | --- |
+| Look around or orbit | Drag or arrow keys. Hold Shift for larger keyboard steps. |
+| Zoom | Wheel, pinch or + / − |
+| Inspect a spot | Double-click, double-tap or press I for the center |
+| Choose a destination | Select a body or label, or press D |
+| Switch between orbit and free look | O in wide orbit |
+| Skip or cancel travel | S or Escape |
+| Return to the system | Home |
+| Toggle labels or controls | L or H |
+| Open help and motion settings | ? |
+
+The explorer respects reduced motion, supports keyboard navigation and offers retry or simple view if graphics fail. Each destination has a link such as `/#/world/selene`. Reloading opens wide orbit.
+
+</details>
+
+## How it works
+
+- **One continuous scene.** Four planets and two moons share a coordinate system. A [flight planner](src/engine/flight.ts) curves the camera around nearby bodies and allocates time according to how quickly the destination grows in view.
+- **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Rings and other bodies can partially obscure the sun.
+- **A stable inspection point.** A [ray hit](src/engine/picking.ts) gives the surface direction independently of mesh resolution. The camera moves above it and holds the body's rotation while weather continues.
+- **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) holds while maps load, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
+
+The system is fictional. Positions are fixed, separations are compressed and travel is camera choreography. Gravity, landings and orbital mechanics are outside the current model.
+
+## Build a world
+
+Add a definition to the [catalog](src/engine/catalog.ts). This example gives a rocky moon a nearly monochrome surface and removes its atmosphere.
+
+```ts
+{
+  id: "vesper",
+  name: "Vesper",
+  parentId: "lyra",
+  center: [-215, 74, 28],
+  radius: 1.7,
+  approach: [-0.94, 0.29, 0.06],
+  surface: "ember",
+  features: { atmosphere: false, saturation: 0.1, relief: 1.3 },
+}
+```
+
+One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. The picker, opening, flight planner and direct links all read the catalog. Try the separate [Frost example](examples/frost.ts) at [the development lab](http://localhost:5173/?system=lab#/world/frost) to see ice, weather and rings combined.
+
+| To change… | Start with… |
+| --- | --- |
+| Planets, moons, sizes and positions | [World catalog](src/engine/catalog.ts) |
+| Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
+| Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
+| Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
+| The interface or an individual shader | [Code map](docs/code-map.md) |
+
+## Use the renderer in another project
+
+Run `npm run build:engine` to produce a local ES module package with TypeScript declarations and artwork. Serve its maps at `/art/`. The host can use the browser animation loop or advance the engine from its own clock.
+
+[Installation and API example](docs/local-package.md) · [Framework-free host](examples/mount.ts) · [Public exports](src/engine/index.ts)
+
+## Measurements
+
+In a local Chrome run on an Apple M1 Pro, two transfers took **3.008 s** and **3.015 s**. Two local moves took **1.503 s** and **1.507 s**. Both durations are configurable per host.
+
+When frame intervals grow, the engine reduces drawing resolution, mesh detail and shader samples. In a controlled comparison of the same sunrise, submitted geometry fell from **318,820 to 66,340 triangles**. The comparison used simulated slow frames. Physical phone performance remains unmeasured.
+
+[Side-by-side captures, test conditions and raw results](docs/v6/README.md)
+
+## Project notes
+
+- [Contributing and running checks](CONTRIBUTING.md)
+- [How the artwork is generated](docs/artwork.md)
+- [Milestones and source history](docs/history.md)
+- [Possible future work](docs/future-features.md)
+
+Created by **Sameer Anber**. The project is in private preview. An open-source license has not yet been selected.

@@ -2,6 +2,8 @@
 
 Start the explorer with `npm run dev`. For most changes, start with [settings](../src/engine/settings.ts), the [world catalog](../src/engine/catalog.ts) or the [explorer interface](../src/explorer/Explorer.tsx). The reusable renderer lives in `src/engine`. The React example that runs it lives in `src/explorer`.
 
+See [Inside the engine](architecture.md) for the frame loop, [the embedding example](../examples/mount.ts) for a plain TypeScript host and [artwork](artwork.md) for map generation.
+
 ## Three common edits
 
 1. **Change flight speed.** Set `transferSeconds` and `localSeconds` in [cameraSettings.ts](../src/engine/cameraSettings.ts). Lower numbers are faster. A single host can [override them at open](engine.md#change-travel-speed).
@@ -40,6 +42,6 @@ Start the explorer with `npm run dev`. For most changes, start with [settings](.
 
 ## Verify a change
 
-Run `npm test` for colocated engine tests and `npm run build` for type checking and the optimized app. Run `PW_CHANNEL=chrome npm run test:engine` for the packaged API and `PW_CHANNEL=chrome npm run test:e2e -- tests/explorer.spec.ts tests/opening.spec.ts` for the active interface. See the [engine guide](engine.md) for another host and [package notes](local-package.md) for installation.
+Run `npm test` for colocated engine tests and `npm run build` for type checking and the optimized app. Run `PW_CHANNEL=chrome npm run test:engine` for the packaged API and `PW_CHANNEL=chrome npm run test:e2e` for the active interface. See the [engine guide](engine.md) for another host and [package notes](local-package.md) for installation.
 
 Edit source under `src`, maps under `public/art` and examples under `examples`. Builds regenerate `dist` and `dist-engine`.

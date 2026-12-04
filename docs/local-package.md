@@ -1,8 +1,22 @@
 # Orbital Space Engine
 
-This private local ESM package contains a WebGL 2 renderer, navigation, TypeScript declarations and the original maps. Build it from the engine repository with `npm run build:engine`. No publishing step is needed.
+The package contains the WebGL 2 renderer, camera, optional opening, original maps and TypeScript declarations. It uses Three.js as a peer dependency. React is only used by the example explorer.
 
-In a second browser project with Three.js 0.187, install the output folder with `npm install /absolute/path/to/dist-engine`. Serve its `art/` directory at `/art/`. For Vite, copy the maps into your public art directory, taking care to preserve any existing files. Keep the package folder available if your package manager links local installs.
+## Install from a checkout
+
+From the engine repository, build the package and create an archive.
+
+```sh
+npm ci
+npm run build:engine
+npm pack ./dist-engine --offline
+```
+
+In a second browser project, install the archive using its actual path. For the current preview, the command is `npm install three@0.187.0 /path/to/orbital-space-engine-6.0.0-preview.1.tgz`.
+
+Serve the installed `node_modules/orbital-space-engine/art/` contents at `/art/`. In a new Vite project, copy the directory into `public/art/`. If that directory already exists, check for filename conflicts first. The browser must be able to load the configured map URLs.
+
+## Mount on a canvas
 
 Give the canvas a CSS size and `touch-action: none`. The following module opens the supplied system. Keep the returned cleanup and call it when leaving the view.
 
@@ -40,7 +54,7 @@ Catch startup failures and provide alternatives in the host. Pass an events obje
 
 A moon can specify an existing `parentId`. Its center uses the same absolute coordinates as a planet. A body selects a base surface and can override `features`. For example, use `surface: "ice"` with `features: { rings: { debris: false }, clouds: { coverage: 0.37 }, relief: 1.3 }`. Use `validateSystem` before opening and `resolvePlanet` to inspect the merged options. Reopen to replace the system. The repository includes an optional extra world and integration tests.
 
-This is a bounded visual engine. Body centers are fixed. Flight paths use clearance envelopes. Gravity, collisions for game actors, arbitrary astronomical scales and surface traversal are outside its current model. Artwork and source remain private pending licensing decisions.
+This is a bounded visual engine. Body centers are fixed. Flight paths use clearance envelopes. Gravity, actor collisions and surface traversal are outside the current model.
 
 ## Optional opening
 
