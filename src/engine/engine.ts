@@ -1,3 +1,5 @@
+import { renderSettings } from "./settings.js";
+import { projectMarkers } from "./markers.js";
 import {
   NoToneMapping,
   PerspectiveCamera,
@@ -169,7 +171,11 @@ export class SpaceEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.nav.resize(this.camera.aspect);
-    this.density = Math.min(dpr, 1.8, Math.sqrt(3600000 / (width * height)));
+    this.density = Math.min(
+      dpr,
+      renderSettings.maxPixelRatio,
+      Math.sqrt(renderSettings.maxPixels / (width * height)),
+    );
     this.renderer.setPixelRatio(this.density * this.scale.value);
     this.renderer.setSize(width, height, false);
     this.invalidate();
@@ -223,58 +229,15 @@ export class SpaceEngine {
     return node.name;
   }
   private project() {
-    const camera = this.camera,
-      eye = camera.position;
-    const temp = new Vector3(),
-      local = new Vector3();
-    for (const [root] of this.planets) {
-      const marker = this.frame.markers.get(root.name)!;
-      const radius = root.scale.x;
-      marker.km = Math.max(0, eye.distanceTo(root.position) - radius) * 1000;
-      marker.visible = false;
-      local.copy(root.position).applyMatrix4(camera.matrixWorldInverse);
-      if (local.z >= radius) continue;
-      temp.copy(root.position).project(camera);
-      let x = (temp.x + 1) * 0.5 * this.width,
-        y = (1 - temp.y) * 0.5 * this.height;
-      // For a nearby partial disk, put its label on the visible surface.
-      const near = eye.distanceTo(root.position) < radius * 2.5;
-      if (
-        near ||
-        x < 45 ||
-        x > this.width - 45 ||
-        y < 90 ||
-        y > this.height - 126
-      ) {
-        x = Math.max(65, Math.min(this.width - 75, x));
-        y = Math.max(105, Math.min(this.height * 0.72, y));
-      }
-      this.ray.setFromCamera(
-        new Vector2((x / this.width) * 2 - 1, 1 - (y / this.height) * 2),
-        camera,
-      );
-      let closest = Infinity,
-        visible = "";
-      for (const [other] of this.planets) {
-        const offset = temp.copy(other.position).sub(eye);
-        const z = offset.dot(this.ray.ray.direction);
-        const d = other.scale.x ** 2 - (offset.lengthSq() - z * z);
-        if (z > 0 && d >= 0 && z - Math.sqrt(d) < closest) {
-          closest = z - Math.sqrt(d);
-          visible = other.name;
-        }
-      }
-      if (visible !== root.name) continue;
-      // Place a label just above the limb whenever there is room.
-      // The surface itself remains selectable independently of labels.
-      const apparent =
-        (radius * this.height * camera.projectionMatrix.elements[5]) /
-        (2 * Math.max(0.001, -local.z));
-      const above = y - apparent - 22;
-      marker.x = x;
-      marker.y = !near && above > 96 ? above : y;
-      marker.visible = true;
-    }
+    const eye = this.camera.position;
+    projectMarkers(
+      this.camera,
+      [...this.planets.keys()],
+      this.frame.markers,
+      this.width,
+      this.height,
+      this.ray,
+    );
     const target = this.nav.trip?.target;
     this.frame.progress = this.nav.progress;
     this.frame.remainingKm = target

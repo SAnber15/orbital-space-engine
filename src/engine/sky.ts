@@ -22,7 +22,7 @@ import {
   starVertex,
 } from "./skyShaders.js";
 
-import { openingDefaults } from "./openingSettings.js";
+import { openingDefaults } from "./settings.js";
 
 // Longitude and latitude in the authored sky map. The same rotation places
 // its resolved foreground stars, so the band remains coherent through a pan.

@@ -1,60 +1,22 @@
 import { hasRings } from "../engine/features";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SpaceEngine, Frame } from "../engine/engine";
+import type { SpaceEngine } from "../engine/engine";
+import { Glyph } from "./Glyph";
+import {
+  system,
+  bodies,
+  nameOf,
+  thumbnail,
+  read,
+  remember,
+  rememberView,
+} from "./destinations";
+import { preference, mountScene } from "./mountScene";
+import { Controls } from "./Controls";
 import type { Target, Mode } from "../engine/navigation";
-import { system as defaultSystem } from "../engine/system";
-import { frost } from "../../examples/frost";
-import { bindInput } from "../engine/input";
 import { Opening, shouldOpen, opening as openingSettings } from "./Opening";
 import { Icon } from "../Icon";
 
-const paths = {
-  expand: "M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5",
-  labels: "M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M12 2v5m0 10v5M2 12h5m10 0h5",
-  help: "M12 22a10 10 0 1 0 0-20 10 10 0 1 0 0 20M9 9a3 3 0 1 1 4.6 2.5c-1.2.8-1.6 1.3-1.6 2.5M12 17h.01",
-  close: "m6 6 12 12M18 6 6 18",
-  up: "m6 15 6-6 6 6",
-  arrow: "M4 12h16m-7-7 7 7-7 7",
-  compass: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16.5 7.5l-3 6-6 3 3-6z",
-  hide: "M3 3l18 18M10 5q7-2 12 7l-3 4M6 6q-3 2-4 6 6 10 15 6M10 10a3 3 0 0 0 4 4",
-  minus: "M5 12h14",
-  plus: "M5 12h14M12 5v14",
-};
-function Glyph({ name }: { name: keyof typeof paths }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.55"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={paths[name]} />
-    </svg>
-  );
-}
-const system =
-  import.meta.env.DEV &&
-  new URLSearchParams(location.search).get("system") === "lab"
-    ? { ...defaultSystem, bodies: [...defaultSystem.bodies, frost] }
-    : defaultSystem;
-const bodies = new Map(system.bodies.map((b) => [b.id, b]));
-const thumbnail = (id: string) => {
-  const b = bodies.get(id)!;
-  return b.maps?.thumbnail ?? "/art/" + b.surface + "-thumb.webp";
-};
-const nameOf = (id: Target) => (id ? bodies.get(id)!.name : system.name);
-const read = (): Target => {
-  const id = location.hash.match(/^#\/world\/([a-z0-9-]+)$/)?.[1];
-  return id && bodies.has(id) ? id : null;
-};
-const km = (n: number) => Math.round(n).toLocaleString("en-US") + " km";
-const preference = () => matchMedia("(prefers-reduced-motion: reduce)");
-const text = (el: HTMLElement | null | undefined, s: string) => {
-  if (el && el.textContent !== s) el.textContent = s;
-};
 type Status = "loading" | "ready" | "simple" | "failed";
 type Dialog = "destinations" | "controls" | null;
 export function Explorer() {
@@ -115,9 +77,7 @@ export function Explorer() {
     showingOpening = mount && opening && !reduced && attempt === 0,
     ready = status === "ready" && !showingOpening;
   const commit = useCallback((id: Target) => {
-    const hash = id ? "#/world/" + id : "";
-    if (location.hash !== hash)
-      history.pushState(null, "", location.pathname + location.search + hash);
+    remember(id);
     setActive(id);
     if (!modal.current?.open) canvas.current?.focus({ preventScroll: true });
     setTravel(null);
@@ -178,10 +138,7 @@ export function Explorer() {
     setTravel(null);
     setHidden(false);
     setStatus(next);
-    const url = new URL(location.href);
-    if (next === "simple") url.searchParams.set("view", "simple");
-    else url.searchParams.delete("view");
-    history.replaceState(null, "", url);
+    rememberView(next === "simple");
     if (next === "loading") {
       setAttempt((n) => n + 1);
       setProgress(0);
@@ -223,81 +180,29 @@ export function Explorer() {
       close();
       setStatus("failed");
     };
-    const draw = (f: Frame) => {
-      for (const [id, m] of f.markers) {
-        const label = markers.current.get(id);
-        if (label) {
-          label.hidden = !m.visible;
-          if (m.visible) {
-            label.style.left = m.x + "px";
-            label.style.top = m.y + "px";
-            label.classList.toggle("west", m.x > el.clientWidth * 0.7);
-          }
-        }
-        text(distances.current.get(id), km(m.km));
-      }
-      text(altitude.current, km(f.altitudeKm) + " altitude");
-      text(
-        remaining.current,
-        km(f.remainingKm) +
-          (engine.current?.nav.trip?.target ? " to surface" : " to overview"),
-      );
-      if (bar.current)
-        bar.current.style.transform = "scaleX(" + f.progress + ")";
-    };
-    async function start() {
-      const { SpaceEngine } = await import("../engine/engine");
-      if (abort.signal.aborted) return;
-      const e = await SpaceEngine.open(el, system, abort.signal, {
-        progress: (n, total) => setProgress(n / total),
-        frame: draw,
-        arrived: commit,
-        failed: fail,
-      });
-      if (abort.signal.aborted) {
-        e.dispose();
-        return;
-      }
-      engine.current = e;
-      const resize = new ResizeObserver(() =>
-        e.resize(el.clientWidth, el.clientHeight, devicePixelRatio),
-      );
-      resize.observe(el);
+    mountScene({
+      el,
+      abort,
+      engine,
+      markers,
+      distances,
+      altitude,
+      remaining,
+      bar,
+      slowDraw,
+      setProgress,
+      commit,
+      go,
+      fail,
+      onReady: () => setStatus("ready"),
+      onInteract: () => setHint(false),
+    })
+      .then((cleanup) => {
+        if (abort.signal.aborted) cleanup?.();
+        else release = cleanup;
+      })
+      .catch(fail);
 
-      const unbind = bindInput(
-        el,
-        e.nav,
-        (x, y) => {
-          const id = e.pick(x, y);
-          if (id && id !== e.nav.active) go(id);
-        },
-        () => {
-          e.invalidate();
-          setHint(false);
-        },
-      );
-      release = () => {
-        resize.disconnect();
-        unbind();
-        e.dispose();
-        engine.current = null;
-      };
-      e.setReduced(preference().matches);
-      e.snap(read());
-      // Include the browser paint opportunity after submission. Map fetch
-      // time says nothing about how fast the device can animate the scene.
-      const started = performance.now();
-      e.advance(0);
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          if (!abort.signal.aborted && !document.hidden)
-            slowDraw.current =
-              performance.now() - started > openingSettings.slowDrawMs;
-        }),
-      );
-      setStatus("ready");
-    }
-    start().catch(fail);
     return () => {
       abort.abort();
       release?.();
@@ -643,49 +548,15 @@ export function Explorer() {
             <div className="choices">{choices}</div>
           ) : (
             dialog === "controls" && (
-              <>
-                <dl>
-                  <dt>Look around or orbit</dt>
-                  <dd>Drag / arrows</dd>
-                  <dt>Zoom</dt>
-                  <dd>Scroll / pinch / ±</dd>
-                  <dt>Travel</dt>
-                  <dd>Select a planet</dd>
-                  <dt>Destinations</dt>
-                  <dd>D</dd>
-                  <dt>Orbit / free look</dt>
-                  <dd>O</dd>
-                  <dt>Object labels</dt>
-                  <dd>L</dd>
-                  <dt>Cancel / skip flight</dt>
-                  <dd>Esc / S</dd>
-                  <dt>System view</dt>
-                  <dd>Home</dd>
-                </dl>
-                <button
-                  className="setting"
-                  aria-pressed={reduced}
-                  onClick={() => setReduced((v) => !v)}
-                >
-                  Reduce motion <strong>{reduced ? "On" : "Off"}</strong>
-                </button>
-                <button
-                  className="setting"
-                  onClick={() => {
-                    close();
-                    setHidden(true);
-                  }}
-                >
-                  <Glyph name="hide" />
-                  Hide controls <strong>H</strong>
-                </button>
-                <button
-                  className="setting"
-                  onClick={() => switchView("simple")}
-                >
-                  Simple view
-                </button>
-              </>
+              <Controls
+                reduced={reduced}
+                toggleReduced={() => setReduced((v) => !v)}
+                hide={() => {
+                  close();
+                  setHidden(true);
+                }}
+                simple={() => switchView("simple")}
+              />
             )
           )}
         </section>

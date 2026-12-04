@@ -1,7 +1,7 @@
 // Optional browser presentation. No WebGL context, network requests or engine clock.
 import { createLightField } from "./lightField.js";
 
-import { openingDefaults } from "./openingSettings.js";
+import { openingDefaults } from "./settings.js";
 export { openingDefaults };
 
 export type OpeningPhase =

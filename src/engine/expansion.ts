@@ -5,7 +5,7 @@ import {
   type Object3D,
   type PerspectiveCamera,
 } from "three";
-import { openingDefaults } from "./openingSettings.js";
+import { openingDefaults } from "./settings.js";
 
 export type ExpansionOptions = {
   starExpansionSpeed?: number;

@@ -19,3 +19,4 @@ Run `npm test` for unit tests and `npm run build` for a type-checked production 
 
 - [Engine guide](docs/engine.md)
 - [Embed the package](docs/local-package.md)
+- [Code map](docs/code-map.md)

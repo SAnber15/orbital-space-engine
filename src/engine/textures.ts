@@ -1,3 +1,4 @@
+import { renderSettings } from "./settings.js";
 import { RepeatWrapping, Texture } from "three";
 import type { Body, System } from "./system.js";
 
@@ -23,7 +24,7 @@ export async function loadTextures(
   const textures = new Map<string, Texture>();
   const abort = new AbortController();
   const combined = AbortSignal.any([signal, abort.signal]);
-  const timer = setTimeout(() => abort.abort(), 18000);
+  const timer = setTimeout(() => abort.abort(), renderSettings.mapTimeoutMs);
   try {
     await Promise.all(
       paths.map(async (path) => {
