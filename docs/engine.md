@@ -45,6 +45,26 @@ const engine = await SpaceEngine.open(canvas, system, signal, {}, {
 
 The defaults are 3 seconds between different bodies or Home and 1.5 seconds for a view change on the same body. Direct links open immediately. The browser host pauses hidden tabs. Rendering stalls can skip intermediate frames. Independent callers can pass the same partial durations to `new Navigation(system, aspect, overrides)`. The opening clock is separate.
 
+## Camera range and Home
+
+Home keeps its configured pose and `nav.active === null`. The engine chooses the nearest surface whose safe orbit range contains the Home eye. In the example this is Aster. Read `nav.pivot` to find the body available for orbit controls. A distant Home without a pivot retains optical zoom.
+
+Free look and orbit share the same distance limits, including clearance for nearby moons and rings. Zoom moves the camera first and adjusts the lens at the limits. Pulling back from a horizon follows the original sightline so the globe comes into frame. Switching to orbit aims at the pivot. Use `snap(null)` to reset Home immediately.
+
+## Markers and highlighting
+
+Read each entry of `frame.markers` in this order. Coordinates are CSS pixels and `km` is the distance from the camera to the reference surface.
+
+| Condition | Suggested display |
+| --- | --- |
+| `marker.visible` | Place a name near `x, y`. A partial globe or ring can already be visible. |
+| `marker.bearing !== undefined` | Point an edge arrow clockwise from screen right by this many radians. Zero points right. |
+| Neither | Omit the marker. Another world can block the view. Keep the body in the picker. |
+
+Visibility uses reference spheres and samples the ring rim and partially obscured disks. Very thin slivers can cross the boundary between samples. The example [layout](../src/explorer/markerLayout.ts) reserves room for controls and skips a label if no slot fits.
+
+Call `engine.highlight(engine.pick(event.clientX, event.clientY))` for a pointer over the canvas, or pass a body ID from your own label. Call `engine.highlight(null)` to clear. The effect uses the existing surface and ring materials and requests a redraw. The [explorer adapter](../src/explorer/highlight.ts) also handles keyboard focus and clears feedback during gestures and travel.
+
 ## Inspect a surface
 
 `surfaceAt(clientX, clientY)` returns the nearest reference globe hit or null. Pass its ID and outward world direction to `inspect`. The camera looks down on the selected area and holds surface rotation there while cloud motion continues. A ringed body uses a longer lens from outside its ring envelope. Skip, Cancel and reduced motion follow the ordinary travel path. The URL records the body. Reload restores wide orbit. A click on a ring can select the body, but only a globe hit has a surface direction. The mathematical sphere ignores small height offsets at ridges.
@@ -56,7 +76,7 @@ Supply the optional fifth callback to `bindInput` to distinguish double taps and
 - Use `play()` and `pause()` for the browser loop. For a game loop, omit `play()` and call `advance(deltaSeconds)` once per frame with a nonnegative step. This updates the camera, draws the scene and delivers events. Only run one clock. In manual mode handle thrown rendering errors in the host.
 - `scene` is a Three.js scene. Attach host objects there and dispose their resources yourself. The engine writes `camera` every frame. The authored shaders use their own sunlight model. Match that direction when lighting new meshes. Picking and path clearance cover configured bodies only.
 - `travel(id)` flies to orbit. `travel(id, true)` flies to the close pass. `travel(null)` goes home. A second request during a flight returns false. `skip()` finishes, `cancel()` restores the source view and `snap(id)` changes location immediately without an arrival event. Use valid IDs. Commit history on `arrived` after rendering.
-- `nav.rotate(dx, dy)` accepts radians. `nav.zoom(logFactor)` accepts a signed logarithmic step. `nav.setMode("look" | "orbit")` changes the inspection pivot at a body. Call `invalidate()` after direct input or scene edits so an idle reduced-motion view redraws. `setReduced(true)` settles active travel and freezes autonomous movement.
+- `nav.rotate(dx, dy)` accepts radians. `nav.zoom(logFactor)` accepts a signed logarithmic step. `nav.setMode("look" | "orbit")` switches between turning in place and circling the pivot. Call `invalidate()` after direct input or scene edits so an idle reduced-motion view redraws. `setReduced(true)` settles active travel and freezes autonomous movement.
 - `progress(loaded, total)` counts decoded unique maps. `frame(state)` provides projected CSS pixel positions relative to the canvas, visibility, distance to surface, altitude and flight progress. The engine reuses the frame and markers. Copy values you retain. `pick` takes viewport client coordinates and returns the hit body ID or null.
 - In the browser loop the renderer caps density at 1.8 and the drawing buffer at 3.6 million pixels. Sustained slow callbacks can reduce both dimensions to 75% and then 50%. Fast intervals gradually restore detail. CSS layout and picking stay at the same scale. The [geometry pool](../src/engine/geometry.ts) reuses spheres by resolution. Projected size and render scale select mesh detail and shader sampling. `renderStats` reports scale, triangles and calls from the last draw. Manual stepping and reduced motion use full buffer scale.
 - Opening validates the system and loads its maps together. A failed request cancels its siblings. Draw the first frame before reporting visual readiness. On context loss, dispose, offer a fresh canvas and reopen or provide a simple alternative. The supplied UI also handles deep links and history outside the engine.

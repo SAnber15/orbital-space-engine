@@ -11,6 +11,8 @@ Orbital began as the rendering part of a larger project. This repository follows
 
 Between v5 and v6, the opening began expanding the configured system directly. Star streaks moved into the sky shader so nearby objects could obscure them. See the [v6 walkthrough and measurements](v6/README.md).
 
+Since v6, [Home and free look](architecture.md#find-a-world) share the orbital zoom range. The explorer adds off-screen directions, surface distances and linked highlights for bodies and labels. These changes are on the main branch.
+
 ## How the history was extracted
 
 The first 16 commits correspond to real changes in the original project. They retain the original authors and author dates. Their subjects describe the engine-specific work. Each carries a `Source-commit` reference to its original revision. The committer dates record the import.
