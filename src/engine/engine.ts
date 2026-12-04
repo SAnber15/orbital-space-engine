@@ -56,6 +56,7 @@ export class SpaceEngine {
   private renderer: WebGLRenderer;
   private sky: ReturnType<typeof createSky>;
   private planets = new Map<Group, ReturnType<typeof createPlanet>>();
+  private highlighted: Target = null;
   private belts = new Map<Group, Mesh>();
   private spheres = new SpherePool();
   private grain = noiseTexture();
@@ -281,8 +282,7 @@ export class SpaceEngine {
     let distance = surface?.distance ?? Infinity,
       id = surface?.id ?? null;
     // A ring is a travel target, but never a patch of ground to inspect.
-    for (const { belt, root } of this.planets.values()) {
-      if (!belt) continue;
+    for (const [root, belt] of this.belts) {
       const hit = this.ray.intersectObject(belt, false)[0];
       if (hit && hit.distance < distance) {
         distance = hit.distance;
@@ -290,6 +290,14 @@ export class SpaceEngine {
       }
     }
     return id;
+  }
+  /** Emphasize a single body and its rings. Pass null to restore the scene. */
+  highlight(id: Target) {
+    if (id === this.highlighted) return;
+    this.highlighted = id;
+    for (const [root, planet] of this.planets)
+      planet.highlight(root.name === id);
+    this.invalidate();
   }
   get renderStats() {
     return {

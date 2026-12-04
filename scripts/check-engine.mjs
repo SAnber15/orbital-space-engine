@@ -152,6 +152,14 @@ try {
         throw Error("Expansion changed the settled view");
       if (!middle.some((v, i) => v !== before[i]))
         throw Error("Expansion did not move the rendered system");
+      engine.highlight("stone");
+      const highlighted = pixels(1);
+      if (!highlighted.some((v, i) => v !== before[i]))
+        throw Error("Highlight did not affect the rendered body");
+      engine.highlight(null);
+      const cleared = pixels(1);
+      if (!cleared.every((v, i) => v === before[i]))
+        throw Error("Clearing highlight changed the original shot");
       // The orbit is centered on an opaque sphere. Compare exactly the
       // same shot with trails on/off, then remove the sphere to prove that
       // trails really do cross the sampled area behind its silhouette.

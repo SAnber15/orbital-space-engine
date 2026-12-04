@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import type { SpaceEngine, Frame } from "../engine/engine";
 import type { Target } from "../engine/navigation";
 import { placeLabel, placeEdge, type Box } from "./markerLayout";
+import { bindHighlight } from "./highlight";
 import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
@@ -50,6 +51,7 @@ export async function mountScene({
   onInteract: () => void;
 }) {
   const draw = (f: Frame) => {
+    refreshHighlight();
     const width = el.clientWidth,
       height = el.clientHeight;
     const occupied: Box[] = [];
@@ -119,6 +121,7 @@ export async function mountScene({
     return;
   }
   engine.current = e;
+  const refreshHighlight = bindHighlight(el, e, markers.current, abort.signal);
   const resize = new ResizeObserver(() =>
     e.resize(el.clientWidth, el.clientHeight, devicePixelRatio),
   );

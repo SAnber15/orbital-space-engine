@@ -55,6 +55,11 @@ export const globe =
       surface=applyWeather(surface,n,v,l,fill);
     #endif
     vec3 radiance=surface*transmission*mix(.046,1.,lit)+haze*mix(.14,1.,ringLight);
-    gl_FragColor=vec4(display(radiance),1.);
+    // Keep the terrain readable up close. The strongest cue follows the
+    // silhouette, including the night side, without another geometry pass.
+    float rim=1.-smoothstep(0.,.38,mu);
+    vec3 color=display(radiance);
+    color=mix(color,accent,highlight*(.055+.77*rim*rim));
+    gl_FragColor=vec4(color,1.);
   }
 `;

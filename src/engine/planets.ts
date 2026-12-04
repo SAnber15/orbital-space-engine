@@ -96,6 +96,7 @@ export function createPlanet(
     spin: { value: p.longitude },
     wind: { value: 0 },
     detailQuality: { value: 1 },
+    highlight: { value: 0 },
   };
   const surface = new Mesh(
     pool.get(quality.smallSegments),
@@ -149,6 +150,9 @@ export function createPlanet(
   return {
     root,
     belt,
+    highlight(enabled: boolean) {
+      uniforms.highlight.value = enabled ? 1 : 0;
+    },
     update(
       seconds: number,
       spinDelta: number,

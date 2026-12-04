@@ -413,3 +413,49 @@ test("edge bearings show range, become ordinary labels in view and share navigat
   await recenter.click();
   await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");
 });
+
+test("the globe, rings, label and keyboard focus share one highlight", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.setViewportSize({ width: 1120, height: 700 });
+  await ready(p);
+  const halo = btn(p, "Fly to Halo"),
+    canvas = p.locator("canvas"),
+    lit = p.locator(".lit");
+  // Center of the disk, then the exposed ring to its left.
+  for (const [x, y] of [
+    [820, 274],
+    [655, 307],
+  ]) {
+    await p.mouse.move(x, y);
+    await expect(halo).toHaveClass(/lit/);
+    await expect(canvas).toHaveCSS("cursor", "pointer");
+  }
+  await halo.locator("span").hover();
+  await expect(halo).toHaveClass(/lit/);
+  await expect(lit).toHaveCount(1);
+  await p.mouse.move(560, 20);
+  await expect(lit).toHaveCount(0);
+  await canvas.focus();
+  await p.keyboard.press("Tab");
+  await expect(lit).toBeFocused();
+  await p.keyboard.press("Tab");
+  await expect(lit).toHaveCount(1);
+  await expect(lit).toBeFocused();
+  await p.mouse.move(820, 274);
+  await p.mouse.down();
+  await expect(lit).toHaveCount(0);
+  await p.mouse.move(600, 265, { steps: 3 });
+  await p.mouse.up();
+  await p.keyboard.press("h");
+  await expect(lit).toHaveCount(0);
+  await expect(canvas).not.toHaveClass(/over-body/);
+  await p.keyboard.press("h");
+  await visit(p, "Aster");
+  await at(p, "aster");
+  await p.mouse.move(560, 350);
+  await expect(p.locator("h1")).toHaveClass(/lit/);
+  await btn(p, "Destinations").click();
+  await expect(lit).toHaveCount(0);
+});

@@ -496,7 +496,9 @@ export function Explorer() {
                           : "Free look"
                       : "System view"}
                 </small>
-                <h1 aria-live="polite">{nameOf(active)}</h1>
+                <h1 data-body={active ?? undefined} aria-live="polite">
+                  {nameOf(active)}
+                </h1>
                 {parentId && <span>Moon of {nameOf(parentId)}</span>}
                 {active && <span ref={altitude} />}
               </div>

@@ -31,6 +31,9 @@ body {
   outline-offset: -4px;
   user-select: none;
 }
+.explorer canvas.over-body {
+  cursor: pointer;
+}
 .explorer canvas.dragging {
   cursor: grabbing;
 }
@@ -282,15 +285,12 @@ h1 {
   left: auto;
   right: calc(50% + 18px);
 }
-.target:hover i,
-.target:focus-visible i {
+.target.lit i {
   background: #bceaff44;
   border-color: white;
   box-shadow: 0 0 0 6px #bceaff30;
 }
-.target:hover span {
-  color: #c5efff;
-}
+
 .transit {
   display: flex;
   align-items: flex-end;
@@ -790,8 +790,17 @@ dd {
   color: #c2d1df;
   font-weight: 400;
 }
-.target.edge:hover,
-.target.edge:focus-visible {
+.readout h1[data-body] {
+  pointer-events: auto;
+}
+.target.lit span,
+.readout h1.lit {
+  color: #b5ebff;
+  text-shadow:
+    0 1px 4px black,
+    0 0 12px #6fcaff;
+}
+.target.edge.lit {
   background: #152838ec;
   border-color: #a4e3ff99;
 }

@@ -51,6 +51,6 @@ export const rings =
     // planet-facing component remains visible across the umbra.
     energy *= (.55 + 2.03*depth) * (1.+.22*sin(175.*r)*(1.-smoothstep(.005,.023,width))+.075*sin(612.*r)*(1.-smoothstep(.001,.007,width)));
     vec3 radiance = dust*(vec3(.024,.031,.043)*(.62+depth) + sunlight*shadow*energy*unobscured(point));
-    gl_FragColor = vec4(display(radiance),opacity);
+    gl_FragColor = vec4(mix(display(radiance),accent,.32*highlight),opacity);
   }
 `;

@@ -39,7 +39,8 @@ export const vertex = /* glsl */ `
 // per body (0 for the cheapest pass, 1 for all close-range samples).
 export const film = /* glsl */ `
   varying vec3 point, viewRay, lightRay;
-  uniform float detailQuality;
+  uniform float detailQuality, highlight;
+  const vec3 accent = vec3(.54,.83,1.);
   const vec3 sunlight = vec3(1., .95, .86);
   #if BLOCKERS > 0
     uniform vec4 blockers[BLOCKERS];
