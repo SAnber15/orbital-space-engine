@@ -27,7 +27,7 @@ Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). 
 
 ![The Home view with Halo and its rings highlighted. Lyra’s label sits at the left edge with its distance underneath.](docs/navigation/home.jpg)
 
-Hover over a world, its rings or its name to highlight both the object and its label. When a world leaves the frame, its circle turns into a hollow arrow and the distance to its surface appears beneath the name. Follow the arrow to bring the world back into view, or select the label to fly there. [See the pullback and mobile controls](docs/architecture.md#find-a-world).
+Hover over a world, its rings or its name to highlight the object and label together. Each name follows one point above the globe. When that point leaves the screen, the circle becomes an arrow at the edge. A **dashed arrow** beside a nearer world points toward a destination hidden behind it. Both arrows show the distance to the surface. Select either to fly there. [See examples on desktop and mobile](docs/architecture.md#find-a-world).
 
 **A first flight.** Select **Halo** and try **Ring pass**. Press **D** to visit **Ember**, then double-click a crater. Choose **Wide orbit** to pull back. On touchscreens, drag, pinch and double-tap.
 
@@ -91,7 +91,7 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
 | Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
-| Edge labels and hover feedback | [Marker placement](src/explorer/markerLayout.ts) · [Highlight handling](src/explorer/highlight.ts) |
+| World labels and hover feedback | [Projection](src/engine/markers.ts) · [Placement](src/explorer/markerLayout.ts) · [Transitions](src/explorer/markerLabels.ts) · [Highlight handling](src/explorer/highlight.ts) |
 | The interface or an individual shader | [Code map](docs/code-map.md) |
 
 ## Use the renderer in another project

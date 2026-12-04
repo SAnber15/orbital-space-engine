@@ -25,13 +25,25 @@ Home starts above Aster. Pulling back reveals the globe while the camera keeps i
 
 ![The same Home camera pulled back to show the full globe of Aster](navigation/pullback.jpg)
 
-When a world leaves the frame, its label stays at the edge and shows the distance to the surface. The circle becomes a hollow pointer as the center dot shrinks into the rear notch. The pointer tracks the camera bearing. Turning back reverses the [220 ms animation](../src/explorer/markerIcon.ts), even partway through. The explorer keeps the same button and keyboard focus throughout. Reduced motion switches shapes immediately. Select the label to travel or recenter the current world. Press **L** to hide labels. A fully blocked world stays available in **Destinations**.
+Each world keeps one label as you turn. Its anchor sits 22 CSS pixels above the top of the projected globe. The anchor follows the camera directly. The label eases around other names and controls without switching to a different point on the surface.
+
+| Marker | What it means |
+| --- | --- |
+| Circle and dot | The anchor is in view. Hover over the globe, rings or label to highlight them together. Keyboard focus gives the same feedback. |
+| Continuous arrow outline | The anchor is outside the frame. Follow the arrow to bring it back, even if you can still see part of the globe. |
+| Dashed arrow outline | A nearer globe completely covers this world. The arrow sits just outside the nearer globe and points inward. Hover for the blocking world's name. Screen readers also get the direction and the name of the blocker. |
+
+Both arrows show distance to the surface. Select a label to travel or recenter the current world. The same button keeps keyboard focus through the reversible [circle-to-arrow animation](../src/explorer/markerIcon.ts). Reduced motion makes the change immediate.
+
+![Four dashed arrows around Rime point toward Halo, Ember, Aster and Selene. Lyra is visible to the right.](navigation/blocked.jpg)
+
+To reproduce this view on desktop, open Rime in wide orbit and press **Shift + Left** twice. If the globe fills the screen or there is too little space around it, the dashed arrow moves to the screen edge. When both the destination and its anchor leave the frame, the regular edge arrow takes over.
 
 <img src="navigation/phone.jpg" width="260" alt="Portrait orbit at Lyra with five other worlds labeled along the edge, each with its surface distance">
 
-Hovering over a globe, ring or label uses the same body ID as keyboard focus. The host lights the name and asks the renderer to emphasize the silhouette and rings. See the [camera and marker API](engine.md#camera-range-and-home).
+On narrow screens, a name and distance can stack above or below a dashed arrow. If no placement fits, **Destinations** still lists every world. Press **L** to toggle labels. See the [camera and marker API](engine.md#camera-range-and-home) for the projection rules.
 
-The Home and pullback frames were captured in Chrome at 1440 × 900 CSS pixels. The Lyra frame used WebKit touch emulation at 390 × 844 and 2× pixel density. All three used the optimized local build with reduced motion.
+The Home, pullback and Rime frames used Chrome at 1440 × 900 CSS pixels. The Lyra frame used WebKit touch emulation at 390 × 844 and 2× pixel density. All used the optimized local build with reduced motion.
 
 ## Follow a double-click
 

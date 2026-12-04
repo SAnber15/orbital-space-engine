@@ -53,15 +53,21 @@ Free look and orbit share the same distance limits, including clearance for near
 
 ## Markers and highlighting
 
-Read each entry of `frame.markers` in this order. Coordinates are CSS pixels and `km` is the distance from the camera to the reference surface.
+Read each entry of `frame.markers` in the order below. The engine supplies a suggested icon position `x, y` in canvas-relative CSS pixels. The distance `km` runs from the camera to the reference surface. Arrow bearings are clockwise radians from screen right.
 
-| Condition | Suggested display |
+| First matching condition | Suggested display |
 | --- | --- |
-| `marker.visible` | Place a name near `x, y`. A partial globe or ring can already be visible. |
-| `marker.bearing !== undefined` | Pin the same label near `x, y` on the perimeter and show `km` below it. Rotate the arrow by the bearing in radians clockwise from screen right. Zero points right. |
-| Neither | Omit the marker. Another world can block the view. Keep the body in the picker. |
+| `marker.obstruction` | Draw a dashed arrow pointing toward the hidden world. Show its name and distance. |
+| `marker.visible` | Draw a circle and name above the globe. This flag tracks the label anchor. |
+| `marker.bearing !== undefined` | Draw an arrow at the viewport edge with the name and distance. Part of the globe may still be on screen. |
 
-Near the edge, the suggested position follows the projected label. Farther outside the view it moves toward the bearing, including behind the camera. Visibility uses reference spheres and samples the ring rim and partially obscured disks. Very thin slivers can cross the boundary between samples. The example [layout](../src/explorer/markerLayout.ts) reserves room for controls and skips a label if no slot fits.
+The [projection](../src/engine/markers.ts) follows the upper tangent of the reference sphere with a 22 CSS pixel gap. Orbit, zoom and camera rotation all use this same anchor. Hosts can use `bearing` directly for either arrow.
+
+A world counts as hidden when a single nearer reference sphere covers its entire apparent disk and either its center or its anchor is in frame. A visible crescent restores the usual anchor rule. Rings, atmosphere, terrain relief and combined coverage by several bodies are excluded from this test.
+
+For a custom layout, `obstruction.id` identifies the nearest covering world. `target` gives the projected hidden center, clamped to the frame. Optional `center` gives the blocker's center when in view. Each `rim` sample supplies a visible tangent point `x, y` and an outward unit normal `nx, ny`. Place the label outside that tangent and aim the arrow from its final location toward `target`. An empty rim calls for an edge placement.
+
+The explorer separates [placement](../src/explorer/markerLayout.ts) from [motion and accessible text](../src/explorer/markerLabels.ts). It reserves room for controls, then places ordinary labels, blocked labels and edge arrows in that order. The destination picker remains available if a label cannot fit.
 
 Call `engine.highlight(engine.pick(event.clientX, event.clientY))` for a pointer over the canvas, or pass a body ID from your own label. Call `engine.highlight(null)` to clear. The effect uses the existing surface and ring materials and requests a redraw. The [explorer adapter](../src/explorer/highlight.ts) also handles keyboard focus and clears feedback during gestures and travel.
 

@@ -29,9 +29,10 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 | Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) · [geometry.ts](../src/engine/geometry.ts) | Pixel limits and adaptation under load |
 | Opening | [settings](../src/engine/settings.ts) · [clock](../src/engine/intro.ts) · [light](../src/engine/lightField.ts) · [expansion](../src/engine/expansion.ts) | Timing, readiness, spiral and temporary 3D transforms |
 | Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) · [openingScene.ts](../src/explorer/openingScene.ts) | Replay policy, accessibility and opening controls |
-| Visibility and direction | [markers.ts](../src/engine/markers.ts) | Project visible globes, check rings and occlusion, compute bearings and distance to the surface |
-| On-screen and edge labels | [markerLayout.ts](../src/explorer/markerLayout.ts) · [mountScene.ts](../src/explorer/mountScene.ts) | Keep the same label as a world crosses the frame, avoid controls and show the distance at the edge |
-| Circle and arrow animation | [markerIcon.ts](../src/explorer/markerIcon.ts) | Shape, timing, direction and reversal when a world crosses the edge |
+| Anchor, direction and obstruction | [markers.ts](../src/engine/markers.ts) | Project the top of each globe, find full coverage by a nearer globe and report its visible outline |
+| Label placement | [markerLayout.ts](../src/explorer/markerLayout.ts) | Keep names clear of controls, arrange edge arrows and fit hidden destinations around a foreground globe |
+| Label movement and text | [markerLabels.ts](../src/explorer/markerLabels.ts) | Follow the anchor, ease spacing changes, format distances and describe the blocker |
+| Circle and arrow animation | [markerIcon.ts](../src/explorer/markerIcon.ts) · [explorer.css](../src/explorer/explorer.css) | Change the reversible outline, timing, dashed stroke and compact label style |
 | Hover and keyboard focus | [highlight.ts](../src/explorer/highlight.ts) · [surface.ts](../src/engine/materials/surface.ts) · [rings.ts](../src/engine/materials/rings.ts) | Match a picked body to its label. Adjust the rim and ring tint in the shaders and the label style in the explorer CSS. |
 | Links and destination data | [destinations.ts](../src/explorer/destinations.ts) · [DestinationList.tsx](../src/explorer/DestinationList.tsx) | Resolve URLs, thumbnails, history and the development example |
 | Buttons, keyboard and styles | [Explorer.tsx](../src/explorer/Explorer.tsx) · [Controls.tsx](../src/explorer/Controls.tsx) · [Glyph.tsx](../src/explorer/Glyph.tsx) · [explorer.css](../src/explorer/explorer.css) | Screen state, shortcuts, help, icons and responsive layout |
