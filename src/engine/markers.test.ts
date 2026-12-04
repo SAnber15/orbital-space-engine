@@ -65,7 +65,7 @@ it("keeps rear bearings unmirrored and every projection finite", () => {
   }
 });
 
-it("finds the nearest covering globe, points inward, and releases a visible crescent", () => {
+it("finds the nearest covering globe, points inward, and releases a clear anchor", () => {
   const front = globe("front", 0, 0, -5, 2),
     middle = globe("middle", 0, 0, -9, 2);
   const m = project([globe("far", 1, 1, -15), middle, front]).get("far")!;
@@ -76,7 +76,7 @@ it("finds the nearest covering globe, points inward, and releases a visible cres
   expect(Math.hypot(m.x - 250, m.y - 250)).toBeCloseTo(radius + 22);
   expect(Math.cos(m.bearing!)).toBeLessThan(0);
   expect(Math.sin(m.bearing!)).toBeGreaterThan(0);
-  const partial = project([front, globe("far", 6, 0, -15)]).get("far")!;
+  const partial = project([front, globe("far", 7.4, 0, -15)]).get("far")!;
   expect(partial.obstruction).toBeUndefined();
   expect(partial.visible).toBe(true);
 });
@@ -92,4 +92,22 @@ it("retains the blocked target and inward direction with no visible limb", () =>
   });
   expect(m.y).toBe(0);
   expect(m.bearing).toBeCloseTo(Math.PI / 2);
+});
+
+it("moves a marker to the rim before the last crescent disappears", () => {
+  const near = globe("near", 0, 0, -5, 2);
+  const m = project([near, globe("far", 5.9, 0, -15)]).get("far")!;
+  expect(m.obstruction?.id).toBe("near");
+});
+
+it("detects an anchor on the foreground even with the target center clear", () => {
+  const near = globe("near", 0, 0, -5, 2);
+  const m = project([near, globe("far", 0, -7, -15)]).get("far")!;
+  expect(m.obstruction?.id).toBe("near");
+  expect(
+    m.obstructionAt?.({ left: 355, right: 390, top: 245, bottom: 255 })?.id,
+  ).toBe("near");
+  expect(
+    m.obstructionAt?.({ left: 365, right: 400, top: 245, bottom: 255 }),
+  ).toBeUndefined();
 });

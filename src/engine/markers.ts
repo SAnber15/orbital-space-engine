@@ -66,21 +66,50 @@ function project(
   };
 }
 
-function blockerFor(body: Globe, globes: Globe[]) {
-  let nearest: Globe | undefined;
-  for (const other of globes) {
-    if (
-      other.distance >= body.distance ||
-      other.sin < body.sin ||
-      (nearest && nearest.distance <= other.distance)
-    )
-      continue;
-    // Full coverage iff center separation + target angular radius fits
-    // inside the nearer disk. Even a thin exposed crescent is discoverable.
-    if (other.n.dot(body.n) >= other.cos * body.cos + other.sin * body.sin)
-      nearest = other;
+export type ScreenBox = {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+};
+
+// Test the actual label rectangle against a foreground sphere's cone.
+// The nearest ray to the axis is either inside the rectangle or on an
+// edge. On each edge maximize dot(n, ray) / length(ray) analytically.
+function intersects(
+  body: Globe,
+  box: ScreenBox,
+  width: number,
+  height: number,
+  f: number,
+) {
+  const { n, cos } = body;
+  const l = box.left - width / 2,
+    r = box.right - width / 2,
+    t = box.top - height / 2,
+    b = box.bottom - height / 2;
+  const inside = (x: number, y: number) =>
+    n.x * x + n.y * y + n.z * f >= cos * Math.hypot(x, y, f);
+  if (
+    n.z > 0 &&
+    n.x * f >= l * n.z &&
+    n.x * f <= r * n.z &&
+    n.y * f >= t * n.z &&
+    n.y * f <= b * n.z
+  )
+    return true;
+  for (const x of [l, r]) {
+    if (inside(x, t) || inside(x, b)) return true;
+    const k = n.x * x + n.z * f,
+      y = (n.y * (x * x + f * f)) / k;
+    if (k > 0 && y > t && y < b && inside(x, y)) return true;
   }
-  return nearest;
+  for (const y of [t, b]) {
+    const k = n.y * y + n.z * f,
+      x = (n.x * (y * y + f * f)) / k;
+    if (k > 0 && x > l && x < r && inside(x, y)) return true;
+  }
+  return false;
 }
 
 // Project the blocking globe's tangent circle. Each outward normal defines
@@ -125,31 +154,56 @@ export function projectMarkers(
   height: number,
 ) {
   const focal = (height * camera.projectionMatrix.elements[5]) / 2;
-  const globes = roots.map((root) => globe(root, camera));
+  const globes = roots
+    .map((root) => globe(root, camera))
+    .sort((a, b) => a.distance - b.distance);
   const rims = new Map<string, LimbPoint[]>();
   for (const body of globes) {
     const marker = markers.get(body.id)!;
     marker.km = body.distance * (1 - body.sin) * 1000;
     marker.obstruction = undefined;
     Object.assign(marker, project(anchor(body, focal), width, height, focal));
-    const blocker = blockerFor(body, globes);
-    if (!blocker) continue;
     const target = project(body.n, width, height, focal);
-    // If both directions are outside the frame, guide the viewer to the
-    // anchor first. Once in frame, point inward from the blocking limb.
+    marker.obstructionAt = undefined;
     if (!target.visible && !marker.visible) continue;
-    let rim = rims.get(blocker.id);
-    if (!rim) {
-      rim = visibleRim(blocker, width, height, focal);
-      rims.set(blocker.id, rim);
-    }
-    const center = project(blocker.n, width, height, focal);
-    marker.obstruction = {
-      center: center.visible ? { x: center.x, y: center.y } : undefined,
-      id: blocker.id,
-      target: { x: target.x, y: target.y },
-      rim,
+    const obstruction = (blocker: Globe): Obstruction => {
+      let rim = rims.get(blocker.id);
+      if (!rim) {
+        rim = visibleRim(blocker, width, height, focal);
+        rims.set(blocker.id, rim);
+      }
+      const center = project(blocker.n, width, height, focal);
+      return {
+        center: center.visible ? { x: center.x, y: center.y } : undefined,
+        id: blocker.id,
+        target: { x: target.x, y: target.y },
+        rim,
+      };
     };
+    const nearer = globes.filter((g) => g.distance < body.distance);
+    if (!nearer.length) continue;
+    // Hosts know the final text width and any collision offsets. Let them
+    // check that footprint against the same geometry as the anchor.
+    marker.obstructionAt = (box) => {
+      const blocker = nearer.find((g) =>
+        intersects(g, box, width, height, focal),
+      );
+      return blocker && obstruction(blocker);
+    };
+    const icon = {
+      left: marker.x - 10,
+      right: marker.x + 10,
+      top: marker.y - 10,
+      bottom: marker.y + 10,
+    };
+    const blocker = nearer.find(
+      (g) =>
+        (target.visible && g.n.dot(body.n) >= g.cos) ||
+        (marker.visible && intersects(g, icon, width, height, focal)),
+    );
+    if (!blocker) continue;
+    marker.obstruction = obstruction(blocker);
+    const { rim } = marker.obstruction;
     marker.visible = false;
     // A simple host can use this default. The explorer also accounts for
     // text width, controls and other labels when choosing a point on the rim.

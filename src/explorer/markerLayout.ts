@@ -35,6 +35,7 @@ export function placeLabel(
   h: number,
   occupied: Box[],
   previousWest = x > w * 0.7,
+  clear: (p: Placement) => boolean = () => true,
 ) {
   let best: (Placement & { bounds: Box }) | null = null,
     score = Infinity;
@@ -53,7 +54,11 @@ export function placeLabel(
         (dot - x) ** 2 + (cy - y) ** 2 + (west === previousWest ? 0 : 16 ** 2);
       if (cost >= score) continue;
       const bounds = box(cx, cy, 94, 46);
-      if (occupied.some((b) => overlaps(bounds, b))) continue;
+      if (
+        occupied.some((b) => overlaps(bounds, b)) ||
+        !clear({ x: dot, y: cy, west })
+      )
+        continue;
       best = { x: dot, y: cy, west, bounds };
       score = cost;
     }

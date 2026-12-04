@@ -576,6 +576,9 @@ test("a hidden world stays selectable at the blocking limb and the full-screen e
   await p.setViewportSize({ width: 1120, height: 700 });
   await ready(p, "/#/world/selene");
   const aster = p.locator('button[data-body="aster"]');
+  // At arrival a sliver is still visible, but the center is behind Selene.
+  await expect(aster).toHaveClass(/obstructed/);
+  await p.keyboard.press("Shift+ArrowRight");
   await expect(aster).not.toHaveClass(/obstructed/);
   await p.keyboard.press("Shift+ArrowLeft");
   await expect(aster).toHaveClass(/obstructed/);
@@ -595,6 +598,7 @@ test("a hidden world stays selectable at the blocking limb and the full-screen e
   await p.keyboard.press("Shift+ArrowRight");
   await expect(aster).not.toHaveClass(/obstructed/);
   await expect(aster.locator("small")).toBeHidden();
+  await p.keyboard.press("Shift+ArrowLeft");
   await p.keyboard.press("Shift+ArrowLeft");
   for (let i = 0; i < 15; i++) await p.keyboard.press("=");
   await expect(aster).toHaveClass(/obstructed/);

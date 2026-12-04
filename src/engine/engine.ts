@@ -1,7 +1,7 @@
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
 import { renderSettings, type TravelSettings } from "./settings.js";
-import { projectMarkers, type Obstruction } from "./markers.js";
+import { projectMarkers, type Obstruction, type ScreenBox } from "./markers.js";
 import {
   NoToneMapping,
   PerspectiveCamera,
@@ -33,8 +33,10 @@ export type Marker = {
   km: number;
   /** Arrow angle clockwise from screen right, in radians. */
   bearing?: number;
-  /** A nearer globe covers the target. Point inward from its limb. */
+  /** A nearer globe covers the center or label anchor. Point inward from its limb. */
   obstruction?: Obstruction;
+  /** Test a custom label footprint against nearer globes in this frame. */
+  obstructionAt?: (box: ScreenBox) => Obstruction | undefined;
 };
 export type Frame = {
   markers: Map<string, Marker>;

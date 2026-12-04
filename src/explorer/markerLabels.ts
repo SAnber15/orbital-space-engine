@@ -58,6 +58,23 @@ function aroundLimb(
   };
 }
 
+function footprint(p: Placement, arrow = false): Box {
+  if (p.stack)
+    return {
+      left: p.x - 36,
+      right: p.x + 36,
+      top: p.y - (p.stack === "above" ? 48 : 12),
+      bottom: p.y + (p.stack === "below" ? 48 : 12),
+    };
+  const reach = arrow ? 92 : 64;
+  return {
+    left: p.x - (p.west ? reach : 10),
+    right: p.x + (p.west ? 10 : reach),
+    top: p.y - 11,
+    bottom: p.y + (arrow ? 25 : 11),
+  };
+}
+
 function position(
   label: HTMLButtonElement,
   marker: Marker,
@@ -93,7 +110,22 @@ function position(
     }
     x = Math.max(25, Math.min(width - 25, x));
     y = Math.max(25, Math.min(height - 28, y));
-    if (!old.stack && !pos.stack && old.west !== pos.west) {
+    // A straight interpolation can cut across the foreground disk even
+    // when both endpoints are safe. Keep the glyph on the clear side.
+    if (
+      kind !== "edge" &&
+      marker.obstructionAt?.(footprint({ ...pos, x, y }, kind === "blocked"))
+    ) {
+      x = pos.x;
+      y = pos.y;
+    }
+    if (
+      !blocker &&
+      !old.blocker &&
+      !old.stack &&
+      !pos.stack &&
+      old.west !== pos.west
+    ) {
       const name = label.querySelector("span")!;
       const dx = (pos.west ? 1 : -1) * (36 + name.offsetWidth);
       name.animate(
@@ -180,35 +212,33 @@ export function drawLabels(
   // Keep direct anchors first, reserve the available limb next, then stack
   // edge markers around them. Even a crowded anchor can use the perimeter.
   const pending: [HTMLButtonElement, Marker][] = [];
-  for (const blocked of [false, true]) {
-    for (const [id, m] of markers) {
-      const label = labels.get(id);
-      if (!label || !!m.obstruction !== blocked) continue;
-      const old = previous.get(label);
-      const pos = m.obstruction
-        ? placeObstructed(
-            m.obstruction,
-            w,
-            h,
-            occupied,
-            old?.kind === "blocked" ? old : undefined,
-          )
-        : m.visible
-          ? placeLabel(m.x, m.y, w, h, occupied, old?.west)
-          : null;
-      if (pos)
-        position(
-          label,
-          m,
-          pos,
-          blocked ? "blocked" : "normal",
-          now,
-          reduced,
-          w,
-          h,
-        );
-      else pending.push([label, m]);
-    }
+  const blocked: [HTMLButtonElement, Marker][] = [];
+  for (const [id, m] of markers) {
+    const label = labels.get(id);
+    if (!label) continue;
+    let obstruction = m.obstruction;
+    const pos = m.visible
+      ? placeLabel(m.x, m.y, w, h, occupied, previous.get(label)?.west, (p) => {
+          const hit = m.obstructionAt?.(footprint(p));
+          if (hit) obstruction ??= hit;
+          return !hit;
+        })
+      : null;
+    if (pos) position(label, m, pos, "normal", now, reduced, w, h);
+    else if (obstruction) blocked.push([label, { ...m, obstruction }]);
+    else pending.push([label, m]);
+  }
+  for (const [label, m] of blocked) {
+    const old = previous.get(label);
+    const pos = placeObstructed(
+      m.obstruction!,
+      w,
+      h,
+      occupied,
+      old?.kind === "blocked" ? old : undefined,
+    );
+    if (pos) position(label, m, pos, "blocked", now, reduced, w, h);
+    else pending.push([label, m]);
   }
   for (const [label, m] of pending) {
     const pos = placeEdge(m.x, m.y, w, h, occupied);
