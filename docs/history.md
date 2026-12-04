@@ -15,6 +15,8 @@ Since v6, [Home and free look](architecture.md#find-a-world) share the orbital z
 
 The [close-up pass](surfaces/README.md) adds reusable rock and ice fields, denser geometry near the camera, finer cloud structure and more detailed rings. The explorer matches orbit control sizes, routes trackpad pinches over controls to the camera and uses filled gold arrows for landmarks.
 
+The [ring pass](rings/README.md) gives belts finite thickness, orbiting ice and dust, local shadows and configurable framing. The renderer also blends between nested globe meshes, samples longer cloud shadows near sunset and adds reflected light from planets to their moons.
+
 ## How the history was extracted
 
 The first 16 commits correspond to real changes in the original project. They retain the original authors and author dates. Their subjects describe the engine-specific work. Each carries a `Source-commit` reference to its original revision. The committer dates record the import.

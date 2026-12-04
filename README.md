@@ -2,11 +2,11 @@
 
 A real-time planetary renderer for the browser. Fly from one world to another, watch sunlight cross the cloud tops, or pick a crater and move the camera directly above it.
 
-[34-second walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
+[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [v6 walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
 
 ![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/surfaces/sunrise.jpg)
 
-*Low orbit over Aster, rendered in WebGL 2. All images here are frames from the explorer.*
+*Low orbit over Aster, rendered in WebGL 2. The images here are captures from the engine and its example explorer.*
 
 Orbital uses **TypeScript, Three.js and GLSL**. The engine runs independently of the interface. The included React explorer shows how to add navigation, deep links, loading and recovery around it.
 
@@ -39,9 +39,11 @@ Hover over a world, its rings or its name to highlight the object and label toge
 
 [See the angled pass and mobile index](docs/architecture.md#surface-landmarks) · [Configure a landmark](docs/engine.md#add-a-landmark)
 
-| Halo · ring shadows | Selene · Aster in the distance |
+**Fly along the rings.** Open **Halo**, drag until the belt is edge-on, then select **Ring pass**. Watch individual pieces of ice drift across the bands. [Watch the approach](docs/rings/pass.webm?raw=true) · [Configure a ring system](docs/rings/README.md)
+
+| Halo · edge-on | Halo · outer stream |
 | --- | --- |
-| [![Halo and its illuminated rings](docs/v6/halo.jpg)](docs/v6/halo.jpg) | [![The rocky moon Selene in front of Aster](docs/v6/selene.jpg)](docs/v6/selene.jpg) |
+| [![The thin ring plane crossing Halo](docs/rings/edge.jpg)](docs/rings/edge.jpg) | [![Ice fragments above the outer bands](docs/rings/pass.jpg)](docs/rings/pass.jpg) |
 | **Ember · surface inspection** | **Rime · fractured ice** |
 | [![The weathered rim and dark floor of Atlas Crater](docs/surfaces/atlas.jpg)](docs/surfaces/atlas.jpg) | [![Crossing faults and pressure ridges on Rime](docs/surfaces/rime.jpg)](docs/surfaces/rime.jpg) |
 
@@ -71,8 +73,8 @@ The explorer respects reduced motion, supports keyboard navigation and offers re
 ## How it works
 
 - **One continuous scene.** Four planets and two moons share a coordinate system. A [flight planner](src/engine/flight.ts) curves the camera around nearby bodies and allocates time according to how quickly the destination grows in view.
-- **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Rings and other bodies can partially obscure the sun.
-- **More detail on approach.** The mesh concentrates vertices near the camera. Optional [rock and ice maps](docs/artwork.md) add eroded slopes, pressure ridges and short shadows as you descend.
+- **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Moons receive reflected light from their parent. Rings have a dense core, a diffuse dust layer and orbiting fragments that cast shadows.
+- **More detail on approach.** Finer meshes start on the previous surface and gradually resolve more relief near the camera. Optional [rock and ice maps](docs/artwork.md) add eroded slopes, pressure ridges and short shadows as you descend.
 - **A stable inspection point.** A [ray hit](src/engine/picking.ts) gives the surface direction independently of mesh resolution. The camera moves above it and holds the body's rotation while weather continues.
 - **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) holds while maps load, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
 
@@ -105,6 +107,7 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | Planets, moons, sizes and positions | [World catalog](src/engine/catalog.ts) |
 | Named surface locations | [Landmark coordinates](docs/engine.md#add-a-landmark) · [Ember example](src/engine/catalog.ts) |
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
+| Ring thickness, composition, bands and motion | [Ring guide](docs/rings/README.md) · [Defaults](src/engine/ringSettings.ts) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
 | Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
 | World labels and hover feedback | [Projection](src/engine/markers.ts) · [Placement](src/explorer/markerLayout.ts) · [Transitions](src/explorer/markerLabels.ts) · [Highlight handling](src/explorer/highlight.ts) |
@@ -118,7 +121,7 @@ Run `npm run build:engine` to produce a local ES module package with TypeScript 
 
 ## Measurements
 
-See the [current close-up comparison](docs/surfaces/README.md) for render timings and map sizes. The following measurements are from v6.
+See the [terrain update comparison](docs/surfaces/README.md) for render timings and map sizes. The following measurements are from v6.
 
 In a local Chrome run on an Apple M1 Pro, two transfers took **3.008 s** and **3.015 s**. Two local moves took **1.503 s** and **1.507 s**. Both durations are configurable per host.
 

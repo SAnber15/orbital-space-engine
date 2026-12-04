@@ -14,6 +14,8 @@ flowchart LR
     Nav --> Path["Plan and sample a flight"]
     Path --> Camera["Camera pose"]
     Camera --> Render["Draw frame"]
+    Scene --> Shadows["Nearby ring fragment shadows"]
+    Shadows --> Render
     Scene --> Render
     Clock["Browser or host clock"] --> Nav
     Clock --> Budget["Frame budget"]
@@ -57,7 +59,7 @@ Only the current world's landmarks appear in the scene. On Ember, **Atlas Crater
 | --- | --- |
 | [![Looking toward the horizon while zooming toward the center of Ember](navigation/descent.jpg)](navigation/descent.jpg) | [![Atlas Crater on the angled ground with two filled gold arrows above the horizon](navigation/horizon.jpg)](navigation/horizon.jpg) |
 
-Scroll, pinch or use **+** and **−** to move continuously. In orbit around a solid world, the camera tilts as it descends and keeps the central patch of ground in view. Drag to move across the surface. Free look preserves the viewing direction while zooming. The **Low orbit** button still flies to an authored pass, where dragging turns the camera in place. Ringed worlds keep a safe distance from their rings.
+Scroll, pinch or use **+** and **−** to move continuously. In orbit around a solid world, the camera tilts as it descends and keeps the central patch of ground in view. Drag to move across the surface. Free look preserves the viewing direction while zooming. The **Low orbit** button still flies to an authored pass, where dragging turns the camera in place. Ringed worlds keep clearance from the dense belt. The [Ring pass](rings/README.md) skims the sparse outer stream.
 
 The [explorer gesture handler](../src/explorer/zoomGestures.ts) routes trackpad pinches and two-finger gestures over controls to the camera. The canvas handles its own input. Ordinary scrolling still works inside open lists, and explicit browser zoom shortcuts remain available.
 
@@ -87,9 +89,11 @@ A Chrome sweep rotated and zoomed around Ember at 1120 × 700, 390 × 844, 320 �
 
 The browser loop supplies elapsed seconds. A game or offline capture tool can instead call `advance(dt)`. Use one clock per engine. The explorer pauses hidden tabs.
 
-The camera pose determines the apparent size of each body. The [sphere pool](../src/engine/geometry.ts) shares buffers at a few resolutions. The [frame budget](../src/engine/resolution.ts) responds to sustained slow frames and restores detail gradually. Resolution changes leave CSS hit coordinates and labels alone.
+The camera pose determines the apparent size of each body. The [sphere pool](../src/engine/geometry.ts) shares nested latitude grids. When resolution doubles, new vertices begin at the midpoint of the corresponding displaced parent edge. They move to their finer surface coordinates as the projected size grows. The same rule runs in reverse on departure. The [frame budget](../src/engine/resolution.ts) responds to sustained slow frames and restores detail gradually. Drawing buffer dimensions still change in steps under sustained load. A separate smoothed scale eases mesh and shader budgets. Resolution changes leave CSS hit coordinates and labels alone.
 
 [Planet construction](../src/engine/planets.ts) combines a preset, overrides and shared textures. The [surface shader](../src/engine/materials/surface.ts) assembles the relevant layers. Light crosses an atmosphere with separate molecular and aerosol profiles. Cloud rays sample density and approximate the light reaching each sample. On approach, the vertex shader concentrates the existing sphere mesh toward the eye and samples a finer height level. Optional rotating rock and ice fields add slopes, color and local shadows. These fine features affect shading. Picking and clearance still use reference spheres. [Compare close views](surfaces/README.md). The star field sits behind the scene, so planets occlude outgoing trails during the reveal.
+
+For ringed worlds a near-field solar depth pass runs before the main draw when its contribution is visible. The [ring renderer](rings/README.md) integrates optical depth along each ray and blends in orbiting particles by their projected footprint. Moon lighting includes a directional contribution based on parent colour, angular size and illuminated phase.
 
 ## Resource ownership
 
@@ -97,7 +101,7 @@ The camera pose determines the apparent size of each body. The [sphere pool](../
 | --- | --- |
 | Host | Canvas, controls, history, visibility, failure UI and any objects it adds to the scene |
 | Engine | Renderer, shared map cache, noise texture, sphere pool and animation loop |
-| Body | Material uniforms, tilted group, optional rings and instanced fragments |
+| Body | Material uniforms, tilted group, optional rings, instanced fragments and local shadow target |
 | Optional opening | Temporary overlay and expansion progress. The final draw restores normal transforms. |
 
 Abort a pending open when leaving a view. Once mounted, detach listeners and call `dispose()`. The [plain TypeScript example](../examples/mount.ts) connects both lifetimes to one abort signal. The [React host](../src/explorer/mountScene.ts) also handles projected labels, readiness and retry.

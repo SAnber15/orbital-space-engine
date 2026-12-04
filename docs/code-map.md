@@ -23,6 +23,9 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 | Close terrain | [microRelief.ts](../src/engine/materials/microRelief.ts) · [relief.py](../src/scene/art/relief.py) | Tune projection, slope strength, local shadows or the generated rock and ice fields |
 | Sun and sky | [lighting.ts](../src/engine/lighting.ts) · [sky.ts](../src/engine/sky.ts) · [skyShaders.ts](../src/engine/skyShaders.ts) | Eclipses, exposure, star placement, glare and trails |
 | Ocean, bands and rings | [ocean](../src/engine/materials/ocean.ts) · [gas](../src/engine/materials/gas.ts) · [rings](../src/engine/materials/rings.ts) · [sampling](../src/engine/materials/sampling.ts) | Surface-specific lighting, storms, ring shadows and shared texture sampling |
+| Ring dimensions, composition and speed | [ringSettings.ts](../src/engine/ringSettings.ts) · [ring guide](rings/README.md) | Configure a belt on any world |
+| Ring volume and picking | [ringVolume.ts](../src/engine/ringVolume.ts) · [rings.ts](../src/engine/materials/rings.ts) | Intersect the belt, integrate dust, filter narrow bands and shade the planet |
+| Individual fragments | [ringField.ts](../src/engine/ringField.ts) · [ringParticles.ts](../src/engine/materials/ringParticles.ts) | Seed the streams, project shadows, tune shapes, motion and distance fades |
 | Camera framing | [views.ts](../src/engine/views.ts) | Home, orbit and low views, rotation and zoom |
 | Trip behavior | [navigation.ts](../src/engine/navigation.ts) · [flight.ts](../src/engine/flight.ts) | Camera state, interruption, curve planning, clearance and easing |
 | Surface landmarks | [Catalog](../src/engine/catalog.ts) · [Coordinates](../src/engine/landmarks.ts) · [Index](../src/explorer/Landmarks.tsx) | Define named sites, follow tilt and rotation, or change the location list |

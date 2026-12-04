@@ -54,6 +54,8 @@ Catch startup failures and provide alternatives in the host. Pass an events obje
 
 A moon can specify an existing `parentId`. Its center uses the same absolute coordinates as a planet. A body selects a base surface and can override `features`. For example, use `surface: "ice"` with `features: { rings: { debris: false }, clouds: { coverage: 0.37 }, relief: 1.3, microRelief: "/art/ice-relief.webp" }`. Use `validateSystem` before opening and `resolvePlanet` to inspect the merged options. Reopen to replace the system. The repository includes an optional extra world and integration tests.
 
+For a ringed body, set `features.rings` to a partial `RingSettings` object. The package exports `ringDefaults`. For example, `{ thickness: 0.004, composition: "mixed", rotationSpeed: 0.001 }` keeps the supplied band map and changes the depth, material and speed. Set `debris: false` to omit individual particles and their shadow pass.
+
 This is a bounded visual engine. Body centers are fixed. Flight paths use clearance envelopes. Gravity, actor collisions and surface traversal are outside the current model.
 
 ## Optional opening
