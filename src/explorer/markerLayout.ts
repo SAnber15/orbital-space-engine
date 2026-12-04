@@ -1,4 +1,4 @@
-// Reserve room for the same dot and name on and off screen. At the edge,
+// Reserve room for the same icon and name on and off screen. At the edge,
 // include the distance line so changing digits never shuffle the neighbors.
 export type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 const edgeWidth = 128,
@@ -48,7 +48,7 @@ export function placeEdge(
   h: number,
   occupied: Box[],
 ) {
-  // Coordinates refer to the dot, just as they do for an in-view label.
+  // Coordinates refer to the icon, just as they do for an in-view label.
   // The text extends inward and the distance sits below the name.
   const left = 32,
     right = w - left,
@@ -66,7 +66,6 @@ export function placeEdge(
     }
     ys.push(b.top - 32, b.bottom + 28);
   }
-  // Without a separate arrow, the edge itself communicates direction.
   // Favor stacking on that side when several worlds share a bearing.
   const sides = [targetX, w - targetX, targetY, h - targetY];
   const preferred = sides.indexOf(Math.min(...sides));

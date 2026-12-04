@@ -410,33 +410,42 @@ test("one label stays at the edge with range and returns to its world", async ({
   await expect(lyra.locator("small")).toHaveText(/km$/);
   await expect(lyra).toHaveAccessibleName(/^Fly to Lyra [\d,]+ km$/);
   await expect(lyra).toHaveAccessibleDescription(/Outside view, left/);
-  const dot = await lyra.locator("i").elementHandle();
-  await expect(lyra.locator("i")).toBeVisible();
-  await expect(lyra.locator("svg")).toHaveCount(0);
+  const glyph = lyra.locator("svg");
+  const original = await glyph.elementHandle();
+  await expect(glyph).toBeVisible();
+  await expect(glyph.locator("line")).toHaveAttribute("x2", "7");
+  const arrow = await glyph.locator("path").getAttribute("d");
+  // Lyra is to the left. Its shaft points along the live camera bearing.
+  expect(
+    await glyph.evaluate(
+      (el) => new DOMMatrix(getComputedStyle(el).transform).a,
+    ),
+  ).toBeLessThan(-0.9);
   await expect(lyra).toHaveCSS("background-image", "none");
   const appearance = () =>
     lyra.evaluate((button) => {
-      const icon = getComputedStyle(button.querySelector("i")!);
       const name = getComputedStyle(button.querySelector("span")!);
-      return [icon.width, icon.height, icon.border, name.font, name.color];
+      return [name.font, name.color];
     });
   const pinned = await appearance();
   const range = await lyra.locator("small").boundingBox();
-  const icon = await lyra.locator("i").boundingBox();
+  const icon = await glyph.boundingBox();
   expect(range!.y).toBeGreaterThan(icon!.y + icon!.height);
   for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+ArrowLeft");
   await expect(lyra).toBeVisible();
   await expect(lyra).not.toHaveClass(/edge/);
   await expect(lyra.locator("small")).toBeHidden();
+  await expect(glyph.locator("line")).toHaveAttribute("x2", "0");
+  expect(await glyph.locator("path").getAttribute("d")).not.toEqual(arrow);
   expect(await appearance()).toEqual(pinned);
   expect(
     await lyra.evaluate(
-      (button, original) => button.querySelector("i") === original,
-      dot,
+      (button, node) => button.querySelector("svg") === node,
+      original,
     ),
   ).toBe(true);
   await expect(lyra).toHaveAccessibleName("Fly to Lyra");
-  await dot.dispose();
+  await original.dispose();
   await btn(p, "Home").click();
   await expect(lyra).toHaveClass(/edge/);
   await p.keyboard.press("l");
@@ -496,4 +505,47 @@ test("the globe, rings, label and keyboard focus share one highlight", async ({
   await expect(p.locator("h1")).toHaveClass(/lit/);
   await btn(p, "Destinations").click();
   await expect(lit).toHaveCount(0);
+});
+
+test("the marker retraces an interrupted morph and respects reduced motion", async ({
+  page: p,
+}) => {
+  await p.goto("/?view=simple");
+  const frames = await p.evaluate(async () => {
+    const path = "/src/explorer/markerIcon.ts";
+    const { updateMarkerIcon }: typeof import("../src/explorer/markerIcon") =
+      await import(path);
+    const label = document.createElement("button");
+    label.innerHTML = "<svg><path/><line/></svg>";
+    const sample = (time: number, bearing?: number, reduced = false) => {
+      updateMarkerIcon(label, bearing, time, reduced);
+      return {
+        head: label.querySelector("path")!.getAttribute("d"),
+        shaft: Number(label.querySelector("line")!.getAttribute("x2")),
+      };
+    };
+    return [
+      sample(0),
+      sample(1000, 0),
+      sample(1055, 0),
+      sample(1110, 0),
+      sample(1110),
+      sample(1165),
+      sample(1220),
+      sample(1220, 0, true),
+      sample(1220, undefined, true),
+    ];
+  });
+  const [circle, start, quarter, half, reverse, back, closed, arrow, instant] =
+    frames;
+  expect(start).toEqual(circle);
+  expect(quarter.shaft).toBeGreaterThan(0);
+  expect(half.shaft).toBeGreaterThan(quarter.shaft);
+  expect(half.shaft).toBeLessThan(arrow.shaft);
+  expect(half.head).not.toEqual(circle.head);
+  expect(half.head).not.toEqual(arrow.head);
+  expect(reverse).toEqual(half);
+  expect(back).toEqual(quarter);
+  expect(closed).toEqual(circle);
+  expect(instant).toEqual(circle);
 });

@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import type { SpaceEngine, Frame } from "../engine/engine";
 import type { Target } from "../engine/navigation";
 import { placeLabel, placeEdge, type Box } from "./markerLayout";
+import { updateMarkerIcon } from "./markerIcon";
 import { bindHighlight } from "./highlight";
 import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
@@ -66,6 +67,7 @@ export async function mountScene({
     refreshHighlight();
     const width = el.clientWidth,
       height = el.clientHeight;
+    const now = performance.now();
     const occupied: Box[] = [];
     if (markers.current.size) {
       for (const control of el.parentElement!.querySelectorAll(
@@ -105,6 +107,7 @@ export async function mountScene({
             { duration: 160, easing: "ease-out" },
           );
         }
+        updateMarkerIcon(label, m.bearing, now, e.nav.reduced);
         label.hidden = false;
         label.classList.toggle("edge", edge);
         label.classList.toggle("west", pos.west);

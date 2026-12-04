@@ -337,7 +337,14 @@ export function Explorer() {
             }}
             onClick={() => go(b.id)}
           >
-            <i />
+            <svg
+              className="marker-icon"
+              viewBox="-8 -8 16 16"
+              aria-hidden="true"
+            >
+              <path />
+              <line />
+            </svg>
             <span>
               <b className="marker-action">
                 {active === b.id ? "Recenter " : "Fly to "}

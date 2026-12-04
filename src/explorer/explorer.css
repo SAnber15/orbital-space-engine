@@ -253,23 +253,15 @@ h1 {
 .target:active {
   background: none;
 }
-.target i {
-  display: grid;
-  place-items: center;
+.marker-icon {
   width: 16px;
   height: 16px;
+  overflow: visible;
+  fill: none;
+  stroke: white;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   border-radius: 50%;
-  border: 1px solid #ffffffb8;
-  box-shadow:
-    0 0 0 1px #0002,
-    inset 0 0 8px #0005;
-}
-.target i:after {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: white;
 }
 .target span {
   position: absolute;
@@ -287,10 +279,13 @@ h1 {
   left: auto;
   right: calc(50% + 18px);
 }
-.target.lit i {
+.target.lit .marker-icon {
   background: #bceaff44;
-  border-color: white;
   box-shadow: 0 0 0 6px #bceaff30;
+  stroke: #d6f6ff;
+}
+.target.lit .marker-icon path {
+  stroke-opacity: 1;
 }
 
 .transit {
@@ -720,10 +715,6 @@ dd {
   text-align: center;
   line-height: 1.65;
 }
-.target.moon i {
-  width: 11px;
-  height: 11px;
-}
 .target.moon span {
   font-size: 12px;
   color: #d8e2ec;
@@ -742,7 +733,7 @@ dd {
   pointer-events: none;
 }
 
-/* Keep the dot and name on their original baseline as the range appears. */
+/* Keep the icon and name on their original baseline as the range appears. */
 .target small {
   display: none;
 }
