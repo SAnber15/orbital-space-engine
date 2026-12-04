@@ -18,7 +18,7 @@ export const weather = /* glsl */ `
 
   // A low, fairly level condensation base gives way to vertically developed
   // towers. The upper boundary, holes and edges come from a 3D density field.
-  // Shadow rays omit the two smallest octaves.
+  // Distant shadow samples omit fine erosion.
   float cloudAt(vec3 p,float pixel,bool fine) {
     float r=length(p);
     float h=(r-1.)/cloudHeight;
@@ -32,20 +32,36 @@ export const weather = /* glsl */ `
     float a=noiseAt(q*176.,pixel*176.);
     float b=noiseAt(q.yzx*543.+37.,pixel*543.);
     float cells=.69*a+.53*b;
+    float tower=0.;
     if(fine) {
-      cells+=.35*noiseAt(q.zxy*1510.+18.,pixel*1510.);
+      float lobe=noiseAt(q.zxy*1510.+18.,pixel*1510.);
+      cells+=.35*lobe;
       if(detailQuality>0.) {
         float tufts=noiseAt(q*4230.,pixel*4230.);
         // Scour thin edges into wisps and leave denser cauliflower crowns.
         float edge=1.-smoothstep(.22,.65,.86*front+cells);
         cells+=detailQuality*(.22*tufts-.10*edge*abs(tufts));
+        // Curl the smaller lobes around their parent tower. Cut pockets
+        // into exposed edges, keeping the core of a thick bank continuous.
+        float close=detailQuality*(1.-smoothstep(.00008,.00038,pixel));
+        if(close>0.) {
+          vec3 curl=q+.00029*vec3(b,tufts,-a);
+          float folds=noiseAt(curl*8600.,pixel*9200.);
+          float spray=noiseAt(curl.yzx*21900.,pixel*23600.);
+          cells+=close*(.19*folds+.108*spray-.16*abs(folds)*edge);
+          // Rounded tops separated by narrow channels. Even an unbroken
+          // deck has relief, so height varies after coverage saturates.
+          float channel=abs(lobe+.41*tufts+.22*folds);
+          tower=close*(.08*b+.10*tufts+.045*folds+.024*spray
+                       -.13*(1.-smoothstep(.0,.17,channel)));
+        }
       }
     }
     float billow=clamp(.86*front+cells,.0,1.);
     // Broad stratiform sheets give way to deeper convective towers where
     // moist fronts collect. Shadow and eye rays see the same vertical shape.
     float convection=smoothstep(.18,.73,front+.55*a+.20*b);
-    float ceiling=.18+.31*billow+.27*convection+.085*a;
+    float ceiling=clamp(.18+.31*billow+.27*convection+.085*a+tower,.105,.79);
     float base=smoothstep(.045,.115,h);
     float crown=1.-smoothstep(ceiling-.14,ceiling+.09,h);
     float mass=smoothstep(.055,.57,billow-.17*h);
@@ -60,7 +76,7 @@ export const weather = /* glsl */ `
 
   // Integrate the nearest puff first. Resolve the gap before the distant
   // blocker on the high setting to deepen shadows between adjacent towers.
-  float cloudShadow(vec3 p,vec3 ray,float pixel,float sigma) {
+  float cloudShadow(vec3 p,vec3 ray,float pixel,float sigma,float overhead) {
     float reach=min(shellExit(p,ray,1.+.82*cloudHeight),2.7*cloudHeight);
     float nearLength=min(.19*cloudHeight,reach*.40);
     float farLength=reach-nearLength;
@@ -69,6 +85,14 @@ export const weather = /* glsl */ `
     if(detailQuality>0.) {
       float middle=cloudAt(p+ray*(nearLength+.12*farLength),max(pixel,farLength*.08),false);
       b=mix(b,middle,.35*detailQuality);
+    }
+    // Resolve a shorter path through the local crown before averaging
+    // the longer shadow. This gives each sun-facing lobe a lit shoulder.
+    // Only overhead sunlight needs this short ray through the top.
+    // At grazing angles the longer horizontal path dominates.
+    if(overhead>0.) {
+      float cap=cloudAt(p+ray*(nearLength*.18),pixel,true);
+      a=mix(a,cap,.63*overhead);
     }
     return sigma*(a*nearLength+b*farLength);
   }
@@ -103,7 +127,8 @@ export const weather = /* glsl */ `
     // shell boundary to avoid jumping between sample grids during approach.
     float ds=distanceToEnd/count;
     float offset=ceil(count)-count;
-    float footprint=max(pixel,ds*.14);
+    float close=detailQuality*(1.-smoothstep(.00014,.0007,pixel));
+    float footprint=max(pixel,ds*mix(.14,.087,close));
     float grainPhase=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
     float phase=.5+(grainPhase-.5)*mix(.12,.72,smoothstep(2.,10.,distanceToEnd/cloudHeight));
     for(int i=0;i<28;i++) {
@@ -119,7 +144,8 @@ export const weather = /* glsl */ `
       float dusk=1.-smoothstep(-.17,.12,day);
       float capLight=smoothstep(-.12,.12,day);
       vec3 dir=normalize(mix(bounce,l,capLight)+vec3(.00001));
-      float tau=cloudShadow(p,dir,footprint,sigma);
+      float overhead=close*smoothstep(.02,.51,day);
+      float tau=cloudShadow(p,dir,footprint,sigma,overhead);
       float beam=exp(-tau);
       float scatter=exp(-.22*tau);
       vec3 sun=solarTransmission(h,day)*sunlight;
@@ -128,6 +154,11 @@ export const weather = /* glsl */ `
       float rim=(1.-smoothstep(.08,.65,d))*beam;
       vec3 source=sun*((.21+.96*max(0.,day))*(.20+.43*scatter+(.46+backscatter)*beam)
                        +.22*forward*(.18*scatter+.82*beam+.40*rim));
+      // Deep channels see less direct light. A blue sky contribution
+      // remains in shadow. Preserve the grazing sunrise exposure.
+      source*=1.+close*(.28*beam-.11*(1.-scatter));
+      source*=mix(vec3(1.),vec3(.15,.19,.26)+.79*beam,overhead);
+      source+=sun*close*rim*(.10+.16*forward);
       source+=capLight*(fill+vec3(.062,.095,.15))*(.44+.56*high)*(.4+.6*scatter);
       // Dim blue skylight keeps the dark side legible near a sunrise.
       source+=dusk*nightExposure*vec3(.048,.105,.25)
@@ -162,6 +193,12 @@ export const weather = /* glsl */ `
     q.y+=.0015*waves;
     float streaks=noiseAt(q*vec3(190.,1480.,390.),pixel*1000.);
     streaks+=.48*noiseAt(q.yzx*1910.,pixel*1910.);
+    if(detailQuality>0.) {
+      vec3 veil=q;
+      veil.y+=.00012*streaks;
+      streaks+=detailQuality*(.33*noiseAt(veil*vec3(730.,6200.,970.),pixel*5400.)
+                            +.18*noiseAt(veil*vec3(1900.,15600.,3100.),pixel*13600.));
+    }
     float day=dot(n,l);
     float broad=smoothstep(-.16,.19,day);
     streaks+=broad*filaments(q,pixel);
@@ -193,7 +230,10 @@ export const weather = /* glsl */ `
     float area=clamp(.04+.74*front+.65*fiber,0.,1.);
     float fraction=mix(1.,.014+.986*area*area*area,weight);
     surface*=mix(1.,groundShadow(ground,l,pixel,sigma),fraction);
-    float steps=mix(8.,19.,detailQuality);
+    // Spend extra samples on sunlit crowns. Keep grazing and night
+    // views on the shorter march even when the camera is close.
+    float crown=(1.-unresolved)*smoothstep(.0,.48,dot(ground,l));
+    float steps=mix(8.,19.+8.*crown,detailQuality);
     vec4 bank=marchClouds(start,v,l,lengthToTop,pixel,fill,sigma,steps)*fraction;
     vec3 high=ground+v*shellExit(ground,v,1.+.91*cloudHeight);
     vec4 veil=cirrusAt(high,v,l,pixel);
