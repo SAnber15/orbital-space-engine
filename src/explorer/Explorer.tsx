@@ -343,7 +343,7 @@ export function Explorer() {
               aria-hidden="true"
             >
               <path />
-              <line />
+              <circle fill="white" stroke="none" />
             </svg>
             <span>
               <b className="marker-action">

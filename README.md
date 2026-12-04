@@ -27,7 +27,7 @@ Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). 
 
 ![The Home view with Halo and its rings highlighted. Lyra’s label sits at the left edge with its distance underneath.](docs/navigation/home.jpg)
 
-Hover over a world, its rings or its name to highlight both the object and its label. When a world leaves the frame, its circle turns into an arrow and the distance to its surface appears beneath the name. Follow the arrow to bring the world back into view, or select the label to fly there. [See the pullback and mobile controls](docs/architecture.md#find-a-world).
+Hover over a world, its rings or its name to highlight both the object and its label. When a world leaves the frame, its circle turns into a hollow arrow and the distance to its surface appears beneath the name. Follow the arrow to bring the world back into view, or select the label to fly there. [See the pullback and mobile controls](docs/architecture.md#find-a-world).
 
 **A first flight.** Select **Halo** and try **Ring pass**. Press **D** to visit **Ember**, then double-click a crater. Choose **Wide orbit** to pull back. On touchscreens, drag, pinch and double-tap.
 

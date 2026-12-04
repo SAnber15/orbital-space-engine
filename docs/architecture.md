@@ -25,7 +25,7 @@ Home starts above Aster. Pulling back reveals the globe while the camera keeps i
 
 ![The same Home camera pulled back to show the full globe of Aster](navigation/pullback.jpg)
 
-When a world leaves the frame, its label stays at the edge and shows the distance to the surface. The circle opens into an arrowhead while the center dot stretches into the shaft. The arrow tracks the camera bearing. Turning back reverses the [220 ms animation](../src/explorer/markerIcon.ts), even partway through. The explorer keeps the same button and keyboard focus throughout. Reduced motion switches shapes immediately. Select the label to travel or recenter the current world. Press **L** to hide labels. A fully blocked world stays available in **Destinations**.
+When a world leaves the frame, its label stays at the edge and shows the distance to the surface. The circle becomes a hollow pointer as the center dot shrinks into the rear notch. The pointer tracks the camera bearing. Turning back reverses the [220 ms animation](../src/explorer/markerIcon.ts), even partway through. The explorer keeps the same button and keyboard focus throughout. Reduced motion switches shapes immediately. Select the label to travel or recenter the current world. Press **L** to hide labels. A fully blocked world stays available in **Destinations**.
 
 <img src="navigation/phone.jpg" width="260" alt="Portrait orbit at Lyra with five other worlds labeled along the edge, each with its surface distance">
 

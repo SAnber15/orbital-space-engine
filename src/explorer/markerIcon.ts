@@ -1,6 +1,5 @@
-// The ring opens at its back and straightens into two arrowhead strokes.
-// The round-ended line starts at zero length (the dot) and forms the shaft.
-// Both shapes face right before the camera bearing rotates the whole icon.
+// The circle narrows into a hollow pointer as the dot meets the rear notch.
+// The pointer faces right before the camera bearing rotates the whole icon.
 const durationMs = 220;
 const icons = new WeakMap<
   HTMLButtonElement,
@@ -15,25 +14,27 @@ const icons = new WeakMap<
 
 function draw(svg: SVGSVGElement, radius: number, t: number) {
   const mix = (a: number, b: number) => a + (b - a) * t;
-  // Two cubic quarters per half, mirrored about the shaft. The circle's
-  // control points lie 4/3 * tan(pi/8) radii from each quadrant endpoint.
-  const r = radius,
-    k = r * 0.55228475;
-  const tip = mix(r, 7);
-  const half = (side: number) => {
-    const y = (a: number, b: number) => side * mix(a, b);
-    return `M ${mix(-r, 1)} ${y(0, 6)}
-      C ${mix(-r, 2)} ${y(k, 5)} ${mix(-k, 3)} ${y(r, 4)} ${mix(0, 4)} ${y(r, 3)}
-      C ${mix(k, 5)} ${y(r, 2)} ${mix(r, 6)} ${y(k, 1)} ${tip} 0`;
-  };
-  const head = svg.querySelector("path")!,
-    shaft = svg.querySelector("line")!;
-  head.setAttribute("d", half(-1) + " " + half(1));
-  head.setAttribute("stroke-width", String(mix(1, 1.6)));
-  head.setAttribute("stroke-opacity", String(mix(0.72, 1)));
-  shaft.setAttribute("x1", String(-7 * t));
-  shaft.setAttribute("x2", String(7 * t));
-  shaft.setAttribute("stroke-width", String(mix(4, 1.6)));
+  // Each quarter of the ring becomes one side of the pointer. Shortening
+  // the circle's tangent handles to zero leaves four straight edges.
+  const tip = mix(radius, 7.6);
+  const wing = -6.3 * t;
+  const height = mix(radius, 6.1);
+  const notch = mix(-radius, -3.2);
+  const k = radius * 0.55228475 * (1 - t);
+  const outline = svg.querySelector("path")!;
+  const dot = svg.querySelector("circle")!;
+  outline.setAttribute(
+    "d",
+    `M ${tip} 0
+    C ${tip} ${-k} ${wing + k} ${-height} ${wing} ${-height}
+    C ${wing - k} ${-height} ${notch} ${-k} ${notch} 0
+    C ${notch} ${k} ${wing - k} ${height} ${wing} ${height}
+    C ${wing + k} ${height} ${tip} ${k} ${tip} 0 Z`,
+  );
+  outline.setAttribute("stroke-width", String(mix(1, 1.3)));
+  outline.setAttribute("stroke-opacity", String(mix(0.72, 1)));
+  dot.setAttribute("cx", String(-3.2 * t));
+  dot.setAttribute("r", String(2 * (1 - t)));
 }
 
 // Use the existing render clock. Reversing at the boundary retraces the

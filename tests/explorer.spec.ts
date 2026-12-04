@@ -413,9 +413,26 @@ test("one label stays at the edge with range and returns to its world", async ({
   const glyph = lyra.locator("svg");
   const original = await glyph.elementHandle();
   await expect(glyph).toBeVisible();
-  await expect(glyph.locator("line")).toHaveAttribute("x2", "7");
+  await expect(glyph.locator("circle")).toHaveAttribute("r", "0");
+  const outline = glyph.locator("path");
+  await expect(outline).toHaveCSS("fill", "none");
+  await expect(outline).toHaveAttribute("stroke-width", "1.3");
+  // The closed outline passes through the tip, both wings and the rear
+  // notch, leaving the center clear even at the small marker size.
+  expect(
+    await outline.evaluate((el) => {
+      const path = el as SVGPathElement;
+      return [
+        [7.6, 0],
+        [-6.3, -6.1],
+        [-3.2, 0],
+        [-6.3, 6.1],
+        [0, 0],
+      ].map(([x, y]) => path.isPointInStroke(new DOMPoint(x, y)));
+    }),
+  ).toEqual([true, true, true, true, false]);
   const arrow = await glyph.locator("path").getAttribute("d");
-  // Lyra is to the left. Its shaft points along the live camera bearing.
+  // Lyra is to the left. The pointer follows its camera bearing.
   expect(
     await glyph.evaluate(
       (el) => new DOMMatrix(getComputedStyle(el).transform).a,
@@ -435,7 +452,7 @@ test("one label stays at the edge with range and returns to its world", async ({
   await expect(lyra).toBeVisible();
   await expect(lyra).not.toHaveClass(/edge/);
   await expect(lyra.locator("small")).toBeHidden();
-  await expect(glyph.locator("line")).toHaveAttribute("x2", "0");
+  await expect(glyph.locator("circle")).toHaveAttribute("r", "2");
   expect(await glyph.locator("path").getAttribute("d")).not.toEqual(arrow);
   expect(await appearance()).toEqual(pinned);
   expect(
@@ -516,12 +533,12 @@ test("the marker retraces an interrupted morph and respects reduced motion", asy
     const { updateMarkerIcon }: typeof import("../src/explorer/markerIcon") =
       await import(path);
     const label = document.createElement("button");
-    label.innerHTML = "<svg><path/><line/></svg>";
+    label.innerHTML = "<svg><path/><circle/></svg>";
     const sample = (time: number, bearing?: number, reduced = false) => {
       updateMarkerIcon(label, bearing, time, reduced);
       return {
-        head: label.querySelector("path")!.getAttribute("d"),
-        shaft: Number(label.querySelector("line")!.getAttribute("x2")),
+        outline: label.querySelector("path")!.getAttribute("d"),
+        radius: Number(label.querySelector("circle")!.getAttribute("r")),
       };
     };
     return [
@@ -539,11 +556,13 @@ test("the marker retraces an interrupted morph and respects reduced motion", asy
   const [circle, start, quarter, half, reverse, back, closed, arrow, instant] =
     frames;
   expect(start).toEqual(circle);
-  expect(quarter.shaft).toBeGreaterThan(0);
-  expect(half.shaft).toBeGreaterThan(quarter.shaft);
-  expect(half.shaft).toBeLessThan(arrow.shaft);
-  expect(half.head).not.toEqual(circle.head);
-  expect(half.head).not.toEqual(arrow.head);
+  expect(circle.radius).toBe(2);
+  expect(quarter.radius).toBeLessThan(circle.radius);
+  expect(half.radius).toBeLessThan(quarter.radius);
+  expect(half.radius).toBeGreaterThan(arrow.radius);
+  expect(arrow.radius).toBe(0);
+  expect(half.outline).not.toEqual(circle.outline);
+  expect(half.outline).not.toEqual(arrow.outline);
   expect(reverse).toEqual(half);
   expect(back).toEqual(quarter);
   expect(closed).toEqual(circle);
