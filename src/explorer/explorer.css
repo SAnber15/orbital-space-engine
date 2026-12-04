@@ -372,8 +372,44 @@ h2 {
   object-fit: contain;
   margin-left: -6px;
 }
-.choice span {
+/* Keep the changing range in the description, outside the button name.
+   Stretch the button's pointer target and focus ring across the whole row. */
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 500 14px/1.2 system-ui;
+}
+.choice button {
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
   font-size: 16px;
+}
+.choice button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+.choice:hover {
+  background: #223242;
+  border-color: #a2cce3aa;
+}
+.choice:active {
+  background: #314758;
+}
+.choice button:focus-visible {
+  outline: none;
+}
+.choice button:focus-visible::after {
+  outline: 2px solid #a4e3ff;
+  outline-offset: 2px;
 }
 .choice small {
   display: block;
@@ -387,7 +423,7 @@ h2 {
 .setting strong {
   margin-left: auto;
 }
-.choice[aria-current] {
+.choice:has([aria-current]) {
   border-color: #a4d6ee88;
 }
 .setting {

@@ -272,7 +272,13 @@ test("touch inspection, moon links, recenter and simple view share the catalog",
     await p.touchscreen.tap(234, 410);
     await expect(p.locator("main")).toHaveAttribute("data-view", "inspect");
     await btn(p, "Destinations").tap();
-    await btn(p, "Selene Recenter").tap();
+    await expect(btn(p, "Selene Recenter")).toHaveAccessibleDescription(
+      /Moon of Aster · 3,060 km across/,
+    );
+    // The thumbnail is part of the same large touch target as the name.
+    const row = p.locator(".choice").filter({ has: btn(p, "Selene Recenter") });
+    const box = (await row.boundingBox())!;
+    await p.touchscreen.tap(box.x + 32, box.y + box.height / 2);
     await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");
     await visit(p, "Rime");
     await at(p, "rime");
@@ -280,6 +286,14 @@ test("touch inspection, moon links, recenter and simple view share the catalog",
     await p.goto("/?view=simple#/world/rime");
     await expect(p.getByRole("img", { name: "Rime" })).toBeVisible();
     await expect(p.locator(".still")).toHaveJSProperty("naturalWidth", 384);
+    await p.keyboard.press("d");
+    const entry = p
+      .getByRole("dialog")
+      .getByRole("button", { name: "Visit Rime" });
+    await expect(entry).toHaveAccessibleDescription(/Moon of Halo/);
+    const detailId = await entry.getAttribute("aria-describedby");
+    await expect(p.locator('[id="' + detailId + '"]')).toHaveCount(1);
+    await p.keyboard.press("Escape");
   } finally {
     await p.close();
   }
