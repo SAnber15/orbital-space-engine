@@ -1,7 +1,7 @@
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
 import { renderSettings, type TravelSettings } from "./settings.js";
-import { projectMarkers } from "./markers.js";
+import { projectMarkers, type Obstruction } from "./markers.js";
 import {
   NoToneMapping,
   PerspectiveCamera,
@@ -31,8 +31,10 @@ export type Marker = {
   y: number;
   visible: boolean;
   km: number;
-  /** Outside the viewport only, in radians clockwise from screen right. */
+  /** Arrow angle clockwise from screen right, in radians. */
   bearing?: number;
+  /** A nearer globe covers the target. Point inward from its limb. */
+  obstruction?: Obstruction;
 };
 export type Frame = {
   markers: Map<string, Marker>;
@@ -315,8 +317,6 @@ export class SpaceEngine {
       this.frame.markers,
       this.width,
       this.height,
-      this.ray,
-      this.belts,
     );
     const target = this.nav.trip?.target;
     this.frame.progress = this.nav.progress;

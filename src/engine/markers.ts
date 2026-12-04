@@ -1,80 +1,120 @@
-import {
-  MathUtils,
-  Vector2,
-  Vector3,
-  type Group,
-  type Mesh,
-  type PerspectiveCamera,
-  type Raycaster,
-} from "three";
-import { nearestSurface } from "./picking.js";
+import { Vector3, type Group, type PerspectiveCamera } from "three";
 import type { Marker } from "./engine.js";
 
-// Find the viewport ray nearest the center direction. Clamping a projected
-// center alone misses large, partly visible globes, especially behind the eye.
-// In camera space a ray is (x,y,-1). On each side maximize its dot product
-// with the center after normalization, testing the endpoints at the corners.
-function closestRay(center: Vector3, sx: number, sy: number) {
-  const { x, y, z } = center;
-  if (-z > 0 && Math.abs(x) <= -z * sx && Math.abs(y) <= -z * sy)
-    return new Vector2(x / (-z * sx), y / (-z * sy));
-  const best = new Vector2();
-  let score = -Infinity;
-  const tryRay = (u: number, v: number) => {
-    const dot = (u * x + v * y - z) / Math.hypot(u, v, 1);
-    if (dot > score) {
-      score = dot;
-      best.set(u / sx, v / sy);
-    }
-  };
-  for (const sign of [-1, 1]) {
-    const u = sign * sx,
-      v = sign * sy;
-    tryRay(u, sy);
-    tryRay(u, -sy);
-    if (u * x > z)
-      tryRay(u, Math.max(-sy, Math.min(sy, (y * (1 + u * u)) / (u * x - z))));
-    if (v * y > z)
-      tryRay(Math.max(-sx, Math.min(sx, (x * (1 + v * v)) / (v * y - z))), v);
-  }
-  return best;
+type Point = { x: number; y: number };
+export type LimbPoint = Point & { nx: number; ny: number };
+export type Obstruction = {
+  id: string;
+  target: Point;
+  center?: Point;
+  rim: LimbPoint[];
+};
+
+const gap = 22; // CSS pixels above the upper tangent, independent of zoom.
+const tau = 2 * Math.PI;
+
+// Camera coordinates here use screen right, screen down and positive depth.
+// A globe occupies a circular cone of directions, even when its projected
+// outline is elliptical or extends beyond the camera plane.
+function globe(root: Group, camera: PerspectiveCamera) {
+  const n = root.position.clone().applyMatrix4(camera.matrixWorldInverse);
+  const distance = n.length();
+  n.set(n.x, -n.y, -n.z).normalize();
+  const sin = Math.min(1, root.scale.x / distance);
+  return { id: root.name, n, distance, sin, cos: Math.sqrt(1 - sin * sin) };
+}
+type Globe = ReturnType<typeof globe>;
+
+function anchor({ n, sin }: Globe, focal: number) {
+  // Tangency in the vertical/depth plane gives the top of the projected
+  // sphere. The tangent point has the same lateral coordinate as its center.
+  const length = Math.hypot(n.y, n.z);
+  const angle = Math.atan2(n.y, n.z) - Math.asin(Math.min(1, sin / length));
+  const tangent = Math.sqrt(Math.max(0, length * length - sin * sin));
+  const z = tangent * Math.cos(angle);
+  const point = new Vector3(
+    n.x,
+    tangent * Math.sin(angle) - (gap * Math.max(0, z)) / focal,
+    z,
+  );
+  // Behind the eye, use the center bearing without perspective inversion.
+  // Blend only outside the viewport so this never moves a visible anchor.
+  if (z < 0) point.lerp(n, Math.min(1, (-z * 3) / point.length()));
+  return point;
 }
 
-// Clockwise from screen right. Work before perspective division so a body
-// behind the viewer never acquires a mirrored bearing. Choose right at antipodes.
-function bearing(local: Vector3) {
-  if (Math.hypot(local.x, local.y) < local.length() * 1e-8) return 0;
-  return Math.atan2(-local.y, local.x);
-}
-
-function visibleRing(
-  belt: Mesh,
-  camera: PerspectiveCamera,
-  roots: Group[],
-  ray: Raycaster,
+function project(
+  direction: Vector3,
+  width: number,
+  height: number,
+  focal: number,
 ) {
-  const point = new Vector3(),
-    ndc = new Vector2();
-  for (let i = 0; i < 64; i++) {
-    const angle = (i * Math.PI) / 32;
-    point
-      .set(Math.cos(angle) * 1.78, 0, Math.sin(angle) * 1.78)
-      .applyMatrix4(belt.matrixWorld);
-    const distance = point.distanceTo(camera.position);
-    point.project(camera);
+  const x = width / 2,
+    y = height / 2;
+  const { z } = direction;
+  let dx = direction.x;
+  const dy = direction.y;
+  if (z <= 0 && Math.hypot(dx, dy) < 1e-8) dx = 1;
+  const border = Math.max(Math.abs(dx) / x, Math.abs(dy) / y);
+  const visible = z > 0 && border <= z / focal;
+  const scale = visible ? focal / z : 1 / border;
+  return {
+    x: x + dx * scale,
+    y: y + dy * scale,
+    visible,
+    bearing: visible ? undefined : Math.atan2(dy, dx),
+  };
+}
+
+function blockerFor(body: Globe, globes: Globe[]) {
+  let nearest: Globe | undefined;
+  for (const other of globes) {
     if (
-      point.z > 1 ||
-      point.z < -1 ||
-      Math.abs(point.x) > 1 ||
-      Math.abs(point.y) > 1
+      other.distance >= body.distance ||
+      other.sin < body.sin ||
+      (nearest && nearest.distance <= other.distance)
     )
       continue;
-    ndc.set(point.x, point.y);
-    ray.setFromCamera(ndc, camera);
-    if ((nearestSurface(ray.ray, roots)?.distance ?? Infinity) > distance)
-      return true;
+    // Full coverage iff center separation + target angular radius fits
+    // inside the nearer disk. Even a thin exposed crescent is discoverable.
+    if (other.n.dot(body.n) >= other.cos * body.cos + other.sin * body.sin)
+      nearest = other;
   }
-  return false;
+  return nearest;
+}
+
+// Project the blocking globe's tangent circle. Each outward normal defines
+// a supporting line, so a host can keep the entire label outside the disk.
+// An empty arc means the limb is off screen, including a frame full of ground.
+function visibleRim(body: Globe, width: number, height: number, focal: number) {
+  const { n, sin, cos } = body;
+  const u = new Vector3(0, -1, 0).projectOnPlane(n);
+  if (u.lengthSq() < 1e-8) u.set(1, 0, 0).projectOnPlane(n);
+  u.normalize();
+  const v = new Vector3().crossVectors(n, u);
+  const rim: LimbPoint[] = [];
+  const samples = Math.min(
+    512,
+    Math.max(96, Math.ceil((tau * focal * sin) / 12)),
+  );
+  for (let i = 0; i < samples; i++) {
+    const angle = (tau * i) / samples,
+      a = Math.cos(angle),
+      b = Math.sin(angle);
+    const rx = u.x * a + v.x * b,
+      ry = u.y * a + v.y * b,
+      rz = u.z * a + v.z * b;
+    const depth = n.z * cos + rz * sin;
+    if (depth <= 0) continue;
+    const x = width / 2 + (focal * (n.x * cos + rx * sin)) / depth;
+    const y = height / 2 + (focal * (n.y * cos + ry * sin)) / depth;
+    if (x < 0 || y < 0 || x > width || y > height) continue;
+    const nx = rx * cos - n.x * sin,
+      ny = ry * cos - n.y * sin,
+      length = Math.hypot(nx, ny);
+    rim.push({ x, y, nx: nx / length, ny: ny / length });
+  }
+  return rim;
 }
 
 export function projectMarkers(
@@ -83,75 +123,65 @@ export function projectMarkers(
   markers: Map<string, Marker>,
   width: number,
   height: number,
-  ray: Raycaster,
-  belts?: ReadonlyMap<Group, Mesh>,
 ) {
-  const sx = 1 / camera.projectionMatrix.elements[0],
-    sy = 1 / camera.projectionMatrix.elements[5];
-  for (const root of roots) {
-    const marker = markers.get(root.name)!;
-    const radius = root.scale.x,
-      distance = camera.position.distanceTo(root.position);
-    marker.km = Math.max(0, distance - radius) * 1000;
+  const focal = (height * camera.projectionMatrix.elements[5]) / 2;
+  const globes = roots.map((root) => globe(root, camera));
+  const rims = new Map<string, LimbPoint[]>();
+  for (const body of globes) {
+    const marker = markers.get(body.id)!;
+    marker.km = body.distance * (1 - body.sin) * 1000;
+    marker.obstruction = undefined;
+    Object.assign(marker, project(anchor(body, focal), width, height, focal));
+    const blocker = blockerFor(body, globes);
+    if (!blocker) continue;
+    const target = project(body.n, width, height, focal);
+    // If both directions are outside the frame, guide the viewer to the
+    // anchor first. Once in frame, point inward from the blocking limb.
+    if (!target.visible && !marker.visible) continue;
+    let rim = rims.get(blocker.id);
+    if (!rim) {
+      rim = visibleRim(blocker, width, height, focal);
+      rims.set(blocker.id, rim);
+    }
+    const center = project(blocker.n, width, height, focal);
+    marker.obstruction = {
+      center: center.visible ? { x: center.x, y: center.y } : undefined,
+      id: blocker.id,
+      target: { x: target.x, y: target.y },
+      rim,
+    };
     marker.visible = false;
-    marker.bearing = undefined;
-    const local = root.position.clone().applyMatrix4(camera.matrixWorldInverse);
-    const ndc = closestRay(local, sx, sy);
-    ray.setFromCamera(ndc, camera);
-    const outside = ray.ray.distanceSqToPoint(root.position) > radius * radius;
-    const belt = belts?.get(root);
-    if (outside) {
-      // The first visible ring sample can jump between opposite arcs. Use
-      // it only for visibility and keep the label tied to the globe.
-      if (!belt || !visibleRing(belt, camera, roots, ray))
-        marker.bearing = bearing(local);
-    } else if (nearestSurface(ray.ray, roots)?.id !== root.name) {
-      // A nearer globe can cover the center but leave a visible crescent.
-      // If the whole target is occulted, turning cannot reveal it.
-      const center = ndc.clone();
-      let found = false;
-      for (let i = 0; i < 12; i++) {
-        const angle = (i * Math.PI) / 6,
-          r = (0.91 * radius) / Math.max(radius, -local.z);
-        ndc.set(
-          center.x + (Math.cos(angle) * r) / sx,
-          center.y + (Math.sin(angle) * r) / sy,
-        );
-        if (Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) continue;
-        ray.setFromCamera(ndc, camera);
-        if (nearestSurface(ray.ray, roots)?.id === root.name) {
-          found = true;
+    // A simple host can use this default. The explorer also accounts for
+    // text width, controls and other labels when choosing a point on the rim.
+    let best = Infinity;
+    marker.x = target.x;
+    marker.y = target.y;
+    for (const point of rim) {
+      const x = point.x + gap * point.nx,
+        y = point.y + gap * point.ny;
+      const cost = (x - target.x) ** 2 + (y - target.y) ** 2;
+      if (cost + 1e-6 >= best) continue;
+      best = cost;
+      marker.x = x;
+      marker.y = y;
+    }
+    if (!rim.length) {
+      const sides = [target.y, width - target.x, height - target.y, target.x];
+      switch (sides.indexOf(Math.min(...sides))) {
+        case 0:
+          marker.y = 0;
           break;
-        }
+        case 1:
+          marker.x = width;
+          break;
+        case 2:
+          marker.y = height;
+          break;
+        case 3:
+          marker.x = 0;
+          break;
       }
-      if (!found) continue;
     }
-    const x = ((ndc.x + 1) * width) / 2,
-      y = ((1 - ndc.y) * height) / 2;
-    const near = distance < radius * 2.5;
-    const apparent = (radius * height) / (2 * sy * Math.max(0.001, -local.z));
-    const above = y - apparent - 22;
-    marker.x = Math.max(35, Math.min(width - 35, x));
-    marker.y = near
-      ? Math.max(105, Math.min(height * 0.72, y))
-      : Math.max(42, Math.min(height - 72, above > 96 ? above : y));
-    if (marker.bearing === undefined) {
-      marker.visible = true;
-      continue;
-    }
-
-    // Just beyond the limb, keep the same projected label height on a side
-    // edge. Farther away, ease toward the true bearing, even behind the eye.
-    const dx = Math.cos(marker.bearing),
-      dy = Math.sin(marker.bearing);
-    const reach = Math.min(width / Math.abs(dx), height / Math.abs(dy)) / 2;
-    const gap =
-      local.angleTo(new Vector3(ndc.x * sx, ndc.y * sy, -1)) -
-      Math.asin(Math.min(1, (radius * (belt ? 1.79 : 1)) / distance));
-    const blend = MathUtils.smoothstep(gap, 0, Math.PI / 6);
-    const edgeX = Math.abs(ndc.x) >= 1 ? x : marker.x;
-    const edgeY = Math.abs(ndc.y) >= 1 ? y : marker.y;
-    marker.x = MathUtils.lerp(edgeX, width / 2 + dx * reach, blend);
-    marker.y = MathUtils.lerp(edgeY, height / 2 + dy * reach, blend);
+    marker.bearing = Math.atan2(target.y - marker.y, target.x - marker.x);
   }
 }
