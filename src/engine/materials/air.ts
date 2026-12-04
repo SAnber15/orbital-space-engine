@@ -4,18 +4,25 @@ export const vertex = /* glsl */ `
   uniform vec3 sunDirection;
   #ifdef DISPLACE
     uniform sampler2D detailMap;
-    uniform float spin,reliefScale;
+    uniform float spin,reliefScale,nearDetail;
+    // Stereographic dilation about the eye-facing pole redistributes the
+    // existing sphere without opening a seam or changing its outer radius.
+    vec3 concentrate(vec3 p,vec3 axis) {
+      float k=mix(1.,.20,nearDetail), z=dot(p,axis), a=1.+k*k,b=1.-k*k;
+      return (2.*k*(p-z*axis)+(a*z+b)*axis)/(a+b*z);
+    }
     float elevation(vec3 p) {
       float c=cos(spin),s=sin(spin);
       vec3 n=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
       vec2 uv=vec2(atan(n.z,-n.x)*.159154943,asin(clamp(n.y,-1.,1.))*.318309886+.5);
-      float h=textureLod(detailMap,uv,2.).b;
+      float level=2.-nearDetail;
+      float h=textureLod(detailMap,uv,level).b;
       vec2 polar=vec2(.45,.53)+n.xz*vec2(.20,.32);
-      h=mix(h,textureLod(detailMap,polar,2.).b,smoothstep(.89,.985,abs(n.y)));
+      h=mix(h,textureLod(detailMap,polar,level).b,smoothstep(.89,.985,abs(n.y)));
       #ifdef ICE
         return .005*(h-.48)*reliefScale;
       #elif defined(OCEAN)
-        return .003*max(0.,h-.48)*textureLod(detailMap,uv,2.).r*reliefScale;
+        return .003*max(0.,h-.48)*textureLod(detailMap,uv,level).r*reliefScale;
       #else
         return .016*(h-.48)*reliefScale;
       #endif
@@ -26,7 +33,9 @@ export const vertex = /* glsl */ `
     mat3 axes = transpose(mat3(modelMatrix));
     point=position;
     #ifdef DISPLACE
-      point*=1.+elevation(position);
+      vec3 eye=normalize(axes*(cameraPosition-modelMatrix[3].xyz));
+      point=concentrate(position,eye);
+      point*=1.+elevation(point);
     #endif
     vec4 world = modelMatrix * vec4(point, 1.);
     viewRay = axes * (cameraPosition - world.xyz);

@@ -17,6 +17,8 @@ export type PlanetFeatures = {
   clouds?: Layer<Clouds>;
   rings?: Layer<Rings>;
   relief?: number;
+  // Optional repeating slope/height field for close approaches.
+  microRelief?: string;
   tint?: Triple;
   saturation?: number;
   tilt?: number;
@@ -90,6 +92,7 @@ export function resolvePlanet(b: Body) {
     atmosphere,
     clouds,
     rings,
+    microRelief: f.microRelief,
     relief: f.relief ?? (gas ? 0 : 1),
     saturation: f.saturation ?? 1,
     tint: f.tint ?? ([1, 1, 1] as Triple),
@@ -121,6 +124,7 @@ export function validateFeatures(b: Body) {
       "clouds",
       "rings",
       "relief",
+      "microRelief",
       "tint",
       "saturation",
       "tilt",
@@ -148,6 +152,8 @@ export function validateFeatures(b: Body) {
     Array.isArray(v) && v.length === 3 && v.every((n) => range(n, 0, 4));
   const url = (v: string) => typeof v === "string" && !!v.trim();
   if (
+    (x.microRelief !== undefined &&
+      (!url(x.microRelief) || b.surface === "ringed")) ||
     !rgb(x.tint) ||
     !range(x.saturation, 0, 1) ||
     !range(x.relief, 0, 2) ||

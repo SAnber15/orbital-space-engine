@@ -4,11 +4,13 @@ import type { Body, System } from "./system.js";
 
 import { resolvePlanet } from "./features.js";
 export function mapsFor(body: Body) {
-  const { terrain, detail, clouds, rings } = resolvePlanet(body);
+  const { terrain, detail, clouds, rings, microRelief, relief } =
+    resolvePlanet(body);
   return [
     ...new Set([
       terrain,
       detail,
+      ...(microRelief && relief ? [microRelief] : []),
       ...(clouds ? [clouds.map] : []),
       ...(rings ? [rings.map] : []),
     ]),
@@ -20,6 +22,7 @@ export async function loadTextures(
   onProgress: (n: number, total: number) => void,
 ) {
   const paths = [...new Set([system.sky, ...system.bodies.flatMap(mapsFor)])];
+  const tiles = new Set(system.bodies.map((b) => resolvePlanet(b).microRelief));
   const strips = new Set(system.bodies.map((b) => resolvePlanet(b).rings?.map));
   const textures = new Map<string, Texture>();
   const abort = new AbortController();
@@ -38,6 +41,7 @@ export async function loadTextures(
           combined.throwIfAborted();
           const map = new Texture(img);
           if (!strips.has(path)) map.wrapS = RepeatWrapping;
+          if (tiles.has(path)) map.wrapT = RepeatWrapping;
           map.anisotropy = 4;
           map.needsUpdate = true;
           textures.set(path, map);

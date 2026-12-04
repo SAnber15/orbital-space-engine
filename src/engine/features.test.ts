@@ -42,12 +42,33 @@ it("can remove rings from a gas giant and disable atmosphere, weather and displa
     resolvePlanet({ ...moon, features: { clouds: false } }).atmosphere,
   ).toBeTruthy();
 });
+it("loads shared close terrain only for enabled solid surfaces", () => {
+  const rock = "/art/rock-relief.webp";
+  const ice = "/art/ice-relief.webp";
+  const bodies = system.bodies.filter((b) => mapsFor(b).includes(rock));
+  expect(bodies.map((b) => b.id).sort()).toEqual(["aster", "ember", "selene"]);
+  const custom = { ...frost, features: { microRelief: ice } };
+  validateSystem({ ...system, bodies: [...system.bodies, custom] });
+  expect(mapsFor(custom)).toContain(ice);
+  expect(
+    mapsFor({ ...custom, features: { microRelief: ice, relief: 0 } }),
+  ).not.toContain(ice);
+  const gas = system.bodies.find((b) => b.surface === "ringed")!;
+  expect(() =>
+    validateSystem({
+      ...system,
+      bodies: [{ ...gas, features: { microRelief: rock } }],
+    }),
+  ).toThrow(/Invalid/);
+});
 it("rejects incompatible or mistyped layer settings before loading", () => {
   for (const features of [
     { clouds: true, atmosphere: false },
     { clouds: { height: 0.5 } },
     { rings: { debris: 42 } },
     { relief: -1 },
+    { microRelief: "  " },
+    { microRelief: 42 },
     { saturation: 2 },
     { tint: [1, 2, NaN] },
     { clounds: true },

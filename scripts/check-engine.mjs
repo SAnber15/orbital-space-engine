@@ -115,6 +115,52 @@ try {
     const lit = await render([]),
       eclipsed = await render([moon]),
       restored = await render([]);
+    // Compare the same patch with and without the optional local field.
+    // At orbital distance the field should disappear. At maximum zoom
+    // it should affect many pixels even without moving the camera.
+    async function terrainFrames(microRelief) {
+      const surface = {
+        ...world,
+        features: { atmosphere: false, relief: 1, microRelief },
+      };
+      const engine = await SpaceEngine.open(
+        canvas,
+        {
+          ...system,
+          home: [0, 0, 6],
+          sunlight: [1, 0, 0.5],
+          bodies: [surface],
+        },
+        new AbortController().signal,
+      );
+      try {
+        engine.setReduced(true);
+        engine.resize(480, 320, 1);
+        engine.snap("stone");
+        const gl = canvas.getContext("webgl2");
+        function sample() {
+          engine.advance(0);
+          const data = new Uint8Array(96 * 96 * 4);
+          gl.readPixels(192, 112, 96, 96, gl.RGBA, gl.UNSIGNED_BYTE, data);
+          return data.filter((_, i) => i % 4 === 0);
+        }
+        const wide = sample();
+        engine.inspect("stone", engine.camera.position.clone().set(0, 0, 1));
+        engine.nav.zoom(-12);
+        return { wide, near: sample() };
+      } finally {
+        engine.dispose();
+      }
+    }
+    const plain = await terrainFrames(),
+      detailed = await terrainFrames("/art/rock-relief.webp");
+    const difference = (key) =>
+      plain[key].reduce(
+        (sum, v, i) => sum + Math.abs(v - detailed[key][i]),
+        0,
+      ) / plain[key].length;
+    const terrain = { wide: difference("wide"), near: difference("near") };
+
     // Supply a deterministic slow browser clock. Verify the real drawing
     // buffer changes while picking stays aligned with the CSS viewport.
     const engine = await SpaceEngine.open(
@@ -220,6 +266,7 @@ try {
       engine.setReduced(true);
       step(2100);
       return {
+        terrain,
         lit,
         eclipsed,
         restored,
@@ -235,6 +282,10 @@ try {
     }
   });
   assert.deepEqual(errors, []);
+  assert.ok(
+    readings.terrain.wide < 1 && readings.terrain.near > 2,
+    JSON.stringify(readings.terrain),
+  );
   assert.equal(readings.covered.inside, 0);
   assert.ok(
     readings.covered.outside > 0 && readings.uncovered.inside > 0,

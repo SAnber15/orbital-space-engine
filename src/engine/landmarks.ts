@@ -25,9 +25,9 @@ export function landmarkRadii(body: Body, detail: Texture) {
   const { relief } = resolvePlanet(body);
   const image = detail.image as HTMLImageElement;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, image.width >> 2);
-  canvas.height = Math.max(1, image.height >> 2);
-  const ctx = canvas.getContext("2d");
+  canvas.width = Math.max(1, image.width >> 1);
+  canvas.height = Math.max(1, image.height >> 1);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (ctx && relief) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   for (const site of body.landmarks) {
     const u = (site.longitude / 360 + 1) % 1,

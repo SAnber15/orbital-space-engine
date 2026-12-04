@@ -12,7 +12,10 @@ export const system: System = {
     {
       id: "aster",
       name: "Aster",
-      features: { clouds: { coverage: 0.55, density: 1, height: 0.004 } },
+      features: {
+        microRelief: "/art/rock-relief.webp",
+        clouds: { coverage: 0.55, density: 1, height: 0.004 },
+      },
       surface: "ocean",
       center: [-2.79, -6.32, -2.53],
       radius: 6.371,
@@ -30,7 +33,7 @@ export const system: System = {
     {
       id: "ember",
       name: "Ember",
-      features: { relief: 1.25 },
+      features: { microRelief: "/art/rock-relief.webp", relief: 1.25 },
       landmarks: [
         { id: "atlas", name: "Atlas Crater", latitude: 8.66, longitude: 15.2 },
         { id: "twins", name: "Twin Pits", latitude: -36, longitude: -46 },
@@ -45,6 +48,7 @@ export const system: System = {
       id: "lyra",
       name: "Lyra",
       surface: "ice",
+      features: { microRelief: "/art/ice-relief.webp" },
       center: [-183, 42, 92],
       radius: 11.6,
       approach: [-0.89, -0.36, 0.11],
@@ -60,6 +64,7 @@ export const system: System = {
         saturation: 0.055,
         tint: [0.55, 0.54, 0.54],
         relief: 1.5,
+        microRelief: "/art/rock-relief.webp",
         longitude: 2.7,
         tilt: 0.32,
         spin: 0.0002,
@@ -79,6 +84,7 @@ export const system: System = {
         saturation: 0.58,
         tint: [1.12, 0.94, 0.8],
         relief: 1.8,
+        microRelief: "/art/ice-relief.webp",
         longitude: 1.7,
         tilt: -0.58,
         spin: 0.0003,

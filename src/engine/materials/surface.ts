@@ -1,5 +1,6 @@
 import { air, limbMain } from "./air.js";
 import { gas } from "./gas.js";
+import { microRelief } from "./microRelief.js";
 import { ocean } from "./ocean.js";
 import { ringProfile } from "./rings.js";
 import { sampling } from "./sampling.js";
@@ -16,6 +17,7 @@ export const globe =
   ringProfile +
   sampling +
   weather +
+  microRelief +
   terrain +
   ocean +
   gas +

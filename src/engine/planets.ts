@@ -75,12 +75,15 @@ export function createPlanet(
     BLOCKERS: blockers.length,
     SUN_RADIUS: solarRadius,
   };
+  if (p.microRelief && p.relief) defines.MICRO_RELIEF = 1;
   if (p.clouds) defines.CLOUDS = 1;
   if (p.rings) defines.RINGS = 1;
   if (!profile) defines.AIRLESS = 1;
   const uniforms = {
     sunDirection: { value: sun },
     blockers: { value: blockers },
+    microMap: { value: p.microRelief ? maps.get(p.microRelief) : null },
+    nearDetail: { value: 0 },
     terrainMap: { value: maps.get(p.terrain) },
     detailMap: { value: maps.get(p.detail) },
     ringMap: { value: p.rings ? maps.get(p.rings.map) : null },
@@ -184,6 +187,11 @@ export function createPlanet(
           quality.smallRadius,
           quality.largeRadius,
         ) * MathUtils.smoothstep(scale, quality.minimumScale, 1);
+      // Concentrate existing vertices on the near hemisphere. Keep the
+      // displacement independent of frame time so quality changes do not
+      // move the horizon or the terrain under a landmark.
+      uniforms.nearDetail.value =
+        1 - MathUtils.smoothstep(distanceInRadii, 1.08, 1.95);
       rotationTime += spinDelta;
       if (fragments) {
         fragments.visible = distanceInRadii < 4;

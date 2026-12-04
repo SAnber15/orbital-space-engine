@@ -82,25 +82,42 @@ export const terrain = /* glsl */ `
       float strength=smoothstep(.23,.68,age)*(1.-smoothstep(.10,.47,pixel));
       if(strength<=0.) return vec4(0.);
       float erosion=smoothstep(-.26,.31,wear+.12*(1.-age));
-      r*=1.+(.083+.14*(1.-age))*wear;
+      vec2 radial=delta/max(.00001,d);
+      // Uneven slumps, radial gullies and terraces interrupt the circular
+      // rim. Filtering in crater radii keeps small impacts from sparkling.
+      float az=d>0.?atan(radial.y,radial.x):0.;
+      float phase=6.283185*age;
+      float slump=sin(5.*az+phase)+.58*sin(9.*az-2.*phase);
+      float gully=sin(23.*az+3.*slump+4.*wear)*(1.-smoothstep(.022,.13,pixel));
+      r*=1.+(.12+.17*(1.-age))*wear+.035*slump+.016*gully;
+
       float rimWidth=.20+.13*erosion+.58*pixel;
       float bowl=1.-smoothstep(.42,1.05,r);
       float ridge=1.-smoothstep(.0,rimWidth,abs(r-1.));
       float apron=1.-smoothstep(1.,1.55,r);
       float intact=1.-.61*erosion;
+      float wall=smoothstep(.38,.72,r)*(1.-smoothstep(.92,1.12,r));
+      float benches=sin(38.*r+slump+3.*wear)*(1.-smoothstep(.013,.09,pixel));
       float tilt=(.18-.074*erosion)*rampSlope(.42,1.05,r)
                 -.068*intact*sign(r-1.)*rampSlope(0.,rimWidth,abs(r-1.))
                 -.035*rampSlope(0.,.32,r)*smoothstep(.19,.26,radius)
                 -.018*rampSlope(1.,1.55,r);
+      tilt+=wall*(.12*benches+.095*gully+.18*wear);
+      // A broken peak survives in some broad bowls. Keep the central
+      // floor comparatively smooth where loose material has accumulated.
+      float peak=smoothstep(.18,.25,radius)*smoothstep(.42,.83,age);
+      tilt-=.055*peak*rampSlope(.02,.24,r+.035*slump);
       // Trace to the sunward rim in crater radii. Even flat crater floors
       // fall into shadow at low sun angles, while the far wall stays lit.
-      vec2 radial=delta/max(.00001,d);
       float along=r*dot(radial,light)/max(.001,length(light));
       float reach=sqrt(max(0.,1.-r*r+along*along))-along;
       float drop=reliefScale*(.18*bowl+.068*intact*(1.-ridge));
       float blur=.018+.25*pixel;
       float shade=bowl*smoothstep(-blur,blur,drop-sunSlope*reach);
-      float colour=-.22*bowl+.46*intact*ridge+.16*apron;
+      float ray=pow(max(0.,.55+.26*slump+.19*gully),3.);
+      float ejecta=smoothstep(.95,1.12,r)*(1.-smoothstep(1.12,1.69,r));
+      float colour=-.18*bowl+.37*intact*ridge+.12*apron
+                   +.26*ejecta*ray+.13*wall*gully+.14*peak*(1.-smoothstep(.0,.25,r));
       return strength*vec4(tilt*radial,colour,shade);
     }
     vec4 impacts(vec3 p,vec3 weights,vec3 light,float sunSlope,float wear,
@@ -152,6 +169,14 @@ export const terrain = /* glsl */ `
     float pits=sampleMap(detailMap,tiled(uv+vec2(.31,.19),vec2(41.,39.))).b-.48;
     ridges=mix(ridges,sampleMap(detailMap,tiled(polar,vec2(8.,7.))).b-.48,cap);
     pits=mix(pits,sampleMap(detailMap,tiled(polar,vec2(41.,39.))).b-.48,cap);
+    // Repeated broad-map grains are useful at orbital scale. At close
+    // range the local field supplies the detail without magnifying the
+    // source map's compression blocks and repeated crater patterns.
+    #ifdef MICRO_RELIEF
+      float distant=smoothstep(.00013,.0009,footprint);
+      ridges*=distant;
+      pits*=distant;
+    #endif
     float fine=.00085*ridges+.00015*pits+.000023*grit;
     albedo*=clamp(1.+.95*ridges+.63*pits+.24*grit,.38,1.75);
     #ifdef ICE
@@ -160,7 +185,10 @@ export const terrain = /* glsl */ `
       float shear=weather+.21*grain(n,416.)+.11*grit;
       float a=dot(q,vec3(4.,7.,-3.))+.23*grain(q,15.)+.042*shear;
       float b=dot(q,vec3(-9.,3.,12.))+.31*grain(q,22.)+.084*shear;
-      float fault=min(abs(fract(a)-.5),abs(fract(b)-.5)*.56);
+      vec2 cracks=(fract(vec2(a,b))-.5)*vec2(1.,.56);
+      bool first=abs(cracks.x)<abs(cracks.y);
+      float side=first?cracks.x:cracks.y;
+      float fault=abs(side);
       float width=.0045+.002*weather;
       float aa=max(.002,footprint*11.);
       float intact=smoothstep(-.19,.18,weather+.34*grain(n,93.)+.18*grit)
@@ -178,7 +206,13 @@ export const terrain = /* glsl */ `
       albedo=mix(albedo,vec3(.52,.68,.75),.40*frost);
       albedo=mix(albedo,vec3(.009,.042,.08),.92*fissure);
       albedo+=vec3(.14,.16,.18)*rim;
-      fine=.42*fine+.000035*rim-.000046*fissure;
+      // Resolve the long fault wall in surface space. Differentiating
+      // the narrow bright line in screen space left stripes at high zoom.
+      vec3 axis=first?vec3(4.,7.,-3.):vec3(-9.,3.,12.);
+      vec3 across=normalize(axis-n*dot(axis,n)+vec3(1.e-6));
+      float wall=sign(side)*smoothstep(0.,width,fault)*(.22*rim+.38*fissure);
+      normal=normalize(normal-reliefScale*wall*across);
+      fine*=.42;
     #else
       vec3 weights=n*n;
       weights*=weights;
@@ -209,9 +243,14 @@ export const terrain = /* glsl */ `
       }
       vec3 tilt=basins.xyz+(.52+.91*rock)*rubble;
       normal=normalize(normal-reliefScale*(tilt-n*dot(n,tilt)));
+      // Fresh exposed walls break into talus. Fine material on the floor
+      // retains smaller impacts but has less pronounced rock slopes.
+      float scarp=smoothstep(.035,.40,length(basins.xyz)+length(cross(normal,n)));
+      float substrate=.53+.30*rock+.78*scarp;
       fine=.00050*ridges+.000065*pits;
       albedo=mix(albedo,vec3(dot(albedo,vec3(.3,.56,.14))),.21)*.77;
       float fines=grit+.37*grain(n,6300.);
+      if(detailQuality>0.) fines+=detailQuality*.24*noiseAt(n*19400.,footprint*19400.);
       float mineral=clamp(1.+basins.w+.14*clamp(4.*convexity,-1.,1.)
                         +(.28+.25*rock)*fines+.32*ridges+.35*pits,.33,1.88);
       albedo*=mineral*mix(vec3(1.04,1.,.94),vec3(.91,.96,1.02),rock);
@@ -221,12 +260,23 @@ export const terrain = /* glsl */ `
     // pixels of relief into glints that jump between neighboring frames.
     fine*=1.-smoothstep(.0008,.0035,footprint);
     normal=perturb(n,normal,reliefScale*fine);
+    #ifdef MICRO_RELIEF
+      #ifdef ICE
+        closeRelief(n,l,footprint,reliefScale,normal,albedo,visibility);
+      #else
+        closeRelief(n,l,footprint,reliefScale*substrate,normal,albedo,visibility);
+      #endif
+    #endif
     // Average the transition over the unresolved distribution of local
     // slopes. Around the terminator this also softens individual shadow dots.
     float nl=dot(normal,l);
     float incidence=.5*(nl+sqrt(nl*nl+.0036));
     float regolith=incidence/max(.24,incidence+max(0.,dot(normal,v)));
-    vec3 surface=albedo*(fill*cavity+direct*visibility*mix(incidence,regolith,.46));
+    // Sky visibility falls inside steep walls. Sunlight scattered back
+    // by fine regolith is strongest near opposition, especially on moons.
+    float skyView=.48+.52*max(0.,dot(n,normal));
+    float opposition=1.+.16*pow(max(0.,dot(l,v)),24.);
+    vec3 surface=albedo*(fill*cavity*skyView+direct*visibility*mix(incidence,regolith*opposition,.46));
     #ifdef ICE
       float sheen=pow(max(0.,dot(normal,normalize(l+v))),mix(54.,18.,frost));
       surface+=direct*visibility*((.035+.24*pow(1.-mu,4.))*sheen*(1.-.7*frost)
