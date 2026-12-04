@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { placeEdge, type Box } from "./markerLayout";
+import { placeEdge, placeLabel, type Box } from "./markerLayout";
 
 it("stacks crowded bearings inside the screen and leaves the zoom control reachable", () => {
   for (const [w, h] of [
@@ -27,4 +27,13 @@ it("stacks crowded bearings inside the screen and leaves the zoom control reacha
       }
     }
   }
+});
+
+it("flips the name to keep the point near its body beside a control", () => {
+  const controls = [{ left: 245, right: 310, top: 220, bottom: 300 }];
+  expect(placeLabel(200, 260, 320, 568, controls)).toEqual({
+    x: 200,
+    y: 260,
+    west: true,
+  });
 });

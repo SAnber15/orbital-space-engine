@@ -119,6 +119,12 @@ test("narrow touch navigation, direct orbit, low pass and graphics-free startup"
   await btn(p, "Low orbit").tap();
   await expect(btn(p, "Wide orbit")).toBeVisible();
   await btn(p, "Home").tap();
+  const edge = btn(p, "Fly to Lyra");
+  await expect(edge).toHaveClass(/edge/);
+  await edge.tap();
+  await at(p, "lyra");
+  await expect(p.locator(".lit")).toHaveCount(0);
+  await btn(p, "Home").tap();
   await btn(p, "Fly to Halo").tap();
   await at(p, "halo");
   expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(
@@ -360,6 +366,10 @@ test("Home can pull back, orbit and reset while free look keeps orbital distance
 }) => {
   await p.emulateMedia({ reducedMotion: "reduce" });
   await ready(p);
+  await p.setViewportSize({ width: 850, height: 720 });
+  const hint = await p.locator(".hint").boundingBox();
+  const tools = await p.locator(".tools").boundingBox();
+  expect(hint!.y + hint!.height).toBeLessThan(tools!.y);
   const range = async () => {
     await btn(p, "Destinations").click();
     const text = await btn(p, "Visit Aster").getAttribute("aria-describedby");

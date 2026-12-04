@@ -24,14 +24,19 @@ export function placeLabel(
   h: number,
   occupied: Box[],
 ) {
-  const west = x > w * 0.7;
-  const cx = clamp(x + (west ? -30 : 30), 62, w - 62);
+  // Flip the text before moving the point away from a small moon.
+  const preferWest = x > w * 0.7;
   for (const dy of [0, -48, 48, -96, 96]) {
     const cy = clamp(y + dy, 28, h - 28);
-    const bounds = box(cx, cy, 114, 44);
-    if (occupied.some((b) => overlaps(bounds, b))) continue;
-    occupied.push(bounds);
-    return { x: cx + (west ? 30 : -30), y: cy, west };
+    for (const west of [preferWest, !preferWest]) {
+      const cx = clamp(x + (west ? -30 : 30), 62, w - 62);
+      const dot = cx + (west ? 30 : -30);
+      if (west !== preferWest && Math.abs(dot - x) > 32) continue;
+      const bounds = box(cx, cy, 114, 46);
+      if (occupied.some((b) => overlaps(bounds, b))) continue;
+      occupied.push(bounds);
+      return { x: dot, y: cy, west };
+    }
   }
   return null;
 }
