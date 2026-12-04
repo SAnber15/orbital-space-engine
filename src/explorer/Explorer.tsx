@@ -335,7 +335,6 @@ export function Explorer() {
             hidden
             className={b.parentId ? "target moon" : "target"}
             data-body={b.id}
-            aria-label={(active === b.id ? "Recenter " : "Fly to ") + b.name}
             ref={(el) => {
               if (el) markers.current.set(b.id, el);
               else markers.current.delete(b.id);
@@ -347,6 +346,9 @@ export function Explorer() {
               <path d="M4 12h15m-6-6 6 6-6 6" />
             </svg>
             <span>
+              <b className="marker-action">
+                {active === b.id ? "Recenter " : "Fly to "}
+              </b>
               {b.name}
               <small />
             </span>

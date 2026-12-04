@@ -119,7 +119,7 @@ test("narrow touch navigation, direct orbit, low pass and graphics-free startup"
   await btn(p, "Low orbit").tap();
   await expect(btn(p, "Wide orbit")).toBeVisible();
   await btn(p, "Home").tap();
-  const edge = btn(p, "Fly to Lyra");
+  const edge = p.getByRole("button", { name: /^Fly to Lyra/ });
   await expect(edge).toHaveClass(/edge/);
   await edge.tap();
   await at(p, "lyra");
@@ -402,9 +402,11 @@ test("edge bearings show range, become ordinary labels in view and share navigat
   await p.emulateMedia({ reducedMotion: "reduce" });
   await p.setViewportSize({ width: 1120, height: 700 });
   await ready(p);
-  const lyra = btn(p, "Fly to Lyra");
+  const lyra = p.getByRole("button", { name: /^Fly to Lyra/ });
   await expect(lyra).toHaveClass(/edge/);
   await expect(lyra.locator("small")).toHaveText(/km$/);
+  await expect(lyra).toHaveAccessibleName(/^Fly to Lyra [\d,]+ km$/);
+  await expect(lyra).toHaveAccessibleDescription(/Outside view, left/);
   for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+ArrowLeft");
   await expect(lyra).toBeVisible();
   await expect(lyra).not.toHaveClass(/edge/);
@@ -418,7 +420,7 @@ test("edge bearings show range, become ordinary labels in view and share navigat
   await at(p, "lyra");
   await btn(p, "Look around").click();
   for (let i = 0; i < 8; i++) await p.keyboard.press("Shift+ArrowRight");
-  const recenter = btn(p, "Recenter Lyra");
+  const recenter = p.getByRole("button", { name: /^Recenter Lyra/ });
   await expect(recenter).toHaveClass(/edge/);
   await recenter.click();
   await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");

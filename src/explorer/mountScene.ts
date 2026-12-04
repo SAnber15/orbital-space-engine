@@ -9,6 +9,18 @@ import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
 
+const directions = [
+  "right",
+  "up and right",
+  "up",
+  "up and left",
+  "left",
+  "down and left",
+  "down",
+  "down and right",
+];
+const direction = (bearing: number) =>
+  directions[(8 - Math.round((bearing * 4) / Math.PI)) % 8];
 const km = (n: number) => Math.round(n).toLocaleString("en-US") + " km";
 export const preference = () => matchMedia("(prefers-reduced-motion: reduce)");
 const text = (el: HTMLElement | null | undefined, s: string) => {
@@ -95,7 +107,8 @@ export async function mountScene({
       label.style.setProperty("--bearing", m.bearing + "rad");
       const distance = km(m.km);
       text(label.querySelector("small"), distance);
-      const description = "Outside view, " + distance + " to surface";
+      const description =
+        "Distance to surface. Outside view, " + direction(m.bearing) + ".";
       if (label.getAttribute("aria-description") !== description)
         label.setAttribute("aria-description", description);
     }
