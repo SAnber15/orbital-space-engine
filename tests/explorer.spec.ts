@@ -696,3 +696,32 @@ test("a narrow angled pass and close inspection keep each landmark reachable by 
     await p.close();
   }
 });
+
+test("wheel zoom crosses orbit states in place and returns without a flight", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await ready(p, "/#/world/ember");
+  const main = p.locator("main"),
+    altitude = p.getByText(/km altitude/);
+  const start = await altitude.innerText();
+  await p.mouse.move(540, 315);
+  for (let i = 0; i < 8; i++) {
+    await p.mouse.wheel(0, -300);
+    await p.waitForTimeout(35);
+  }
+  await expect(main).toHaveAttribute("data-view", "low");
+  await expect(btn(p, "Wide orbit")).toBeVisible();
+  await expect(main).not.toHaveAttribute("data-flight", /./);
+  for (let i = 0; i < 8; i++) {
+    await p.mouse.wheel(0, 300);
+    await p.waitForTimeout(35);
+  }
+  await expect(main).toHaveAttribute("data-view", "orbit");
+  await expect(altitude).toHaveText(start);
+  await p.locator('[data-landmark="atlas"]').click();
+  await expect(p.locator("h1")).toHaveText("Atlas Crater");
+  for (let i = 0; i < 10; i++) await p.keyboard.press("-");
+  await expect(p.locator("h1")).toHaveText("Ember");
+  await expect(btn(p, "Low orbit")).toBeVisible();
+});

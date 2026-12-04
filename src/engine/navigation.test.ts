@@ -414,3 +414,61 @@ it("gives Home, look, low passes and inspection the full safe orbit zoom range",
   distant.tick(1);
   expect(distant.pose.eye.toArray()).toEqual([2000, 0, 0]);
 });
+
+it("descends continuously around the centered patch and exactly reverses across the low orbit boundary", () => {
+  for (const aspect of [1.6, 390 / 844]) {
+    const n = new Navigation(system, aspect);
+    n.setReduced(true);
+    n.snap("ember");
+    const start = n.pose,
+      b = n.body!,
+      center = new Vector3(...b.center);
+    const ground = start.eye
+      .clone()
+      .sub(center)
+      .setLength(b.radius)
+      .add(center);
+    let changes = 0;
+    for (const sign of [-1, 1])
+      for (let i = 0; i < 320; i++) {
+        const prev = n.pose,
+          low = n.low;
+        n.zoom(sign * 0.01);
+        n.tick(0);
+        if (low !== n.low) changes++;
+        expect(n.trip).toBeNull();
+        expect(n.pose.eye.distanceTo(center)).toBeGreaterThan(clearance(b));
+        expect(prev.rotation.angleTo(n.pose.rotation)).toBeLessThan(0.04);
+        expect(
+          forward(n.pose.rotation).angleTo(ground.clone().sub(n.pose.eye)),
+        ).toBeLessThan(1e-6);
+        if (sign === -1 && i === 319) {
+          expect(n.low).toBe(true);
+          expect(start.rotation.angleTo(n.pose.rotation)).toBeGreaterThan(0.6);
+        }
+      }
+    expect(changes).toBe(2);
+    expect(n.low).toBe(false);
+    expect(n.pose.eye.distanceTo(start.eye)).toBeLessThan(1e-8);
+    expect(n.pose.rotation.angleTo(start.rotation)).toBeLessThan(1e-6);
+    expect(n.pose.fov).toBeCloseTo(start.fov);
+  }
+});
+
+it("releases inspection on pullback and keeps ring approaches outside the rings", () => {
+  const n = new Navigation(system, 1.6);
+  n.setReduced(true);
+  n.inspect("ember", new Vector3(0, 1, 0), "atlas");
+  n.zoom(2);
+  n.tick(0);
+  expect(n.inspecting).toBe(false);
+  expect(n.landmark).toBeUndefined();
+  expect(n.low).toBe(false);
+  n.snap("halo");
+  n.zoom(-5);
+  n.tick(0);
+  expect(n.low).toBe(true);
+  expect(n.pose.eye.distanceTo(new Vector3(...n.body!.center))).toBeGreaterThan(
+    clearance(n.body!),
+  );
+});

@@ -41,6 +41,13 @@ export const cameraSettings = {
   lowOrbitRadii: 1.067,
   ringPassRadii: 1.95,
   maxOrbitRadii: 10,
+  // Continuous zoom. Distances are in body radii above the safe near limit.
+  lowEnter: 0.27,
+  lowExit: 0.32,
+  tiltStart: 0.52,
+  horizonFraction: 0.81, // Fraction of the angle from nadir to the horizon.
+  zoomOriginRadii: 0.9, // Slow the dolly near the ground.
+
   inputResponse: 14, // Exponential damping rate per second
   reframeSeconds: 0.28,
   driftWarmupSeconds: 0.65,

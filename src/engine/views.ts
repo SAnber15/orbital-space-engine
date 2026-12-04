@@ -193,6 +193,31 @@ export function turn(
     : p.eye;
   return { eye, rotation, fov: p.fov };
 }
+// Keep the same point of ground under the center of the lens as the
+// horizon comes into view. Work from a centered orbit each time so a
+// reversed zoom retraces the shot without accumulating pitch or roll.
+export function approachSurface(p: Pose, b: Body): Pose {
+  if (hasRings(b)) return p;
+  const center = new Vector3(...b.center),
+    radial = p.eye.clone().sub(center);
+  const distance = radial.length(),
+    ratio = distance / b.radius;
+  const blend =
+    1 - MathUtils.smoothstep(ratio - lens.lowOrbitRadii, 0, lens.tiltStart);
+  if (!blend) return p;
+  radial.normalize();
+  const pitch = blend * lens.horizonFraction * Math.asin(1 / ratio);
+  // In the center-eye-ground triangle the angle at the eye is pitch.
+  const arc = Math.asin(Math.min(1, ratio * Math.sin(pitch))) - pitch;
+  const vertical = up.clone().applyQuaternion(p.rotation);
+  const eye = center
+    .clone()
+    .addScaledVector(radial, distance * Math.cos(arc))
+    .addScaledVector(vertical, -distance * Math.sin(arc));
+  const sight = center.addScaledVector(radial, b.radius).sub(eye);
+  return { eye, rotation: aimFrom(p.rotation, sight), fov: p.fov };
+}
+
 export function magnify(
   s: System,
   p: Pose,
@@ -200,6 +225,7 @@ export function magnify(
   b?: Body,
   aspect = 1,
   track?: Pose,
+  surfaceZoom = false,
 ): Pose {
   const cap = maxFov(aspect);
   const bound = (fov: number) => Math.min(cap, Math.max(lens.minFov, fov));
@@ -218,7 +244,12 @@ export function magnify(
     factor < 1
       ? clamp(normal, desired, current)
       : clamp(normal, current, desired);
-  const distance = clamp((old * desired) / optical, near, far);
+  const origin = surfaceZoom ? b.radius * lens.zoomOriginRadii : 0;
+  const distance = clamp(
+    origin + ((old - origin) * desired) / optical,
+    near,
+    far,
+  );
   offset.setLength(distance);
   if (track) {
     // A horizon shot looks past the center. Back away along its original
@@ -238,7 +269,7 @@ export function magnify(
   return {
     ...p,
     eye: offset.add(center),
-    fov: bound(angle((old * desired) / distance)),
+    fov: bound(angle(((old - origin) * desired) / (distance - origin))),
   };
 }
 

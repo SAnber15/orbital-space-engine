@@ -8,6 +8,7 @@ import { planFlight, type Pose } from "./flight.js";
 import { clearance, type System, type Body } from "./system.js";
 import {
   aimFrom,
+  approachSurface,
   driftOrbit,
   lowPose,
   forward,
@@ -46,6 +47,8 @@ export class Navigation {
   landmark?: string;
   readonly homeBody: Body | undefined;
   private zoomTrack?: Pose;
+  // User-controlled orbit before the reversible low-altitude camera pitch.
+  private centered?: Pose;
   private passTime = 0;
   private driftWarmup = 0;
   private dx = 0;
@@ -137,6 +140,7 @@ export class Navigation {
     landmark?: string,
   ) {
     this.zoomTrack = undefined;
+    this.centered = undefined;
     this.low = low && id !== null;
     this.inspecting = inspecting;
     this.landmark = landmark;
@@ -246,6 +250,7 @@ export class Navigation {
     const pivot = this.pivot;
     if (!pivot || this.trip || this.mode === mode) return;
     this.zoomTrack = undefined;
+    this.centered = undefined;
     this.stopInput();
     this.framing = null;
     this.drift = false;
@@ -255,7 +260,9 @@ export class Navigation {
       const center = new Vector3(...pivot.center);
       const rotation = aimFrom(this.pose.rotation, center.sub(this.pose.eye));
       this.frame.copy(rotation);
-      this.align({ ...this.pose, rotation });
+      const centered = { ...this.pose, rotation };
+      this.centered = this.body ? centered : undefined;
+      this.align(this.body ? approachSurface(centered, this.body) : centered);
     }
   }
   private takeControl() {
@@ -264,18 +271,29 @@ export class Navigation {
       // interrupted. A free look can continue from any intermediate pose.
       if (this.mode === "orbit") this.pose = this.framing.to;
       this.framing = null;
-      this.frame.copy(this.pose.rotation);
+      this.frame.copy(this.centered?.rotation ?? this.pose.rotation);
     }
     if (this.drift) this.frame.copy(this.pose.rotation);
-    if (this.mode === "look" && (!this.active || this.low))
+    if (
+      this.mode === "look" &&
+      (!this.active || (this.low && (this.drift || this.inspecting)))
+    )
       this.zoomTrack ??= this.pose;
     this.drift = false;
   }
   rotate(dx: number, dy: number) {
     if (!this.trip) {
       this.takeControl();
-      this.dx += dx;
-      this.dy += dy;
+      // At low altitude a small orbit arc crosses a large part of the view.
+      const body = this.mode === "orbit" ? this.body : undefined;
+      const distance = body
+        ? this.pose.eye.distanceTo(new Vector3(...body.center))
+        : 1;
+      const scale = body
+        ? Math.min(1, (2 * (distance - body.radius)) / distance)
+        : 1;
+      this.dx += dx * scale;
+      this.dy += dy * scale;
     }
   }
   zoom(logFactor: number) {
@@ -330,10 +348,15 @@ export class Navigation {
     const alpha = this.reduced
       ? 1
       : 1 - Math.exp(-cameraSettings.inputResponse * dt);
+    const orbit = b && this.body;
+    let pose =
+      orbit && this.centered
+        ? { ...this.centered, fov: this.pose.fov }
+        : this.pose;
     if (this.dx || this.dy) {
       const sign = b ? -1 : 1;
-      this.pose = turn(
-        this.pose,
+      pose = turn(
+        pose,
         this.dx * alpha * sign,
         this.dy * alpha * sign,
         b ? new Vector3(...b.center) : undefined,
@@ -341,14 +364,31 @@ export class Navigation {
       );
     }
     if (this.zoomDelta)
-      this.pose = magnify(
+      pose = magnify(
         this.system,
-        this.pose,
+        pose,
         Math.exp(this.zoomDelta * alpha),
         this.pivot,
         this.aspect,
         this.zoomTrack,
+        !!this.body,
       );
+    this.centered = orbit ? pose : undefined;
+    this.pose = orbit ? approachSurface(pose, orbit) : pose;
+    if (this.body && this.zoomDelta) {
+      const { near } = limits(this.system, this.body);
+      const distance = this.pose.eye.distanceTo(
+        new Vector3(...this.body.center),
+      );
+      // A small gap between entry and exit avoids flicker on a trackpad.
+      this.low =
+        (distance - near) / this.body.radius <
+        (this.low ? cameraSettings.lowExit : cameraSettings.lowEnter);
+      if (!this.low) {
+        this.inspecting = false;
+        this.landmark = undefined;
+      }
+    }
     this.dx *= 1 - alpha;
     this.dy *= 1 - alpha;
     this.zoomDelta *= 1 - alpha;
