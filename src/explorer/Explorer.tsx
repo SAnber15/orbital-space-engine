@@ -34,7 +34,6 @@ export function Explorer() {
   const [view, setView] = useState<"wide" | "low" | "inspect">("wide");
   const low = view !== "wide";
   const [notice, setNotice] = useState("");
-  const [hasHomeOrbit, setHasHomeOrbit] = useState(false);
   const [labels, setLabels] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [hint, setHint] = useState(true);
@@ -203,10 +202,7 @@ export function Explorer() {
       go,
       inspect,
       fail,
-      onReady: () => {
-        setHasHomeOrbit(!!engine.current?.nav.homeBody);
-        setStatus("ready");
-      },
+      onReady: () => setStatus("ready"),
       onInteract: () => setHint(false),
     })
       .then((cleanup) => {
@@ -523,7 +519,7 @@ export function Explorer() {
                         : "Low orbit"}
                   </button>
                 )}
-                {(active || hasHomeOrbit) && !low && (
+                {active && !low && (
                   <button onClick={toggleMode}>
                     {mode === "orbit" ? "Look around" : "Orbit planet"}
                   </button>

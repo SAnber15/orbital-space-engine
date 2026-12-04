@@ -382,9 +382,12 @@ test("Home can pull back, orbit and reset while free look keeps orbital distance
   const start = await range();
   for (let i = 0; i < 12; i++) await p.keyboard.press("-");
   expect(await range()).not.toBe(start);
-  await btn(p, "Orbit planet").click();
+  await expect(btn(p, "Orbit planet")).toHaveCount(0);
+  await p.keyboard.press("o");
+  await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");
+  await expect(btn(p, "Look around")).toHaveCount(0);
   await p.keyboard.press("ArrowLeft");
-  await btn(p, "Look around").click();
+  await p.keyboard.press("o");
   await btn(p, "Home").click();
   expect(await range()).toBe(start);
   await visit(p, "Aster");
