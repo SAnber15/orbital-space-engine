@@ -15,7 +15,7 @@ import {
   type Texture,
   Vector3,
 } from "three";
-import { sphereSegments, type SpherePool } from "./geometry.js";
+import { sphereLevel, type SpherePool } from "./geometry.js";
 import { qualitySettings as quality } from "./settings.js";
 import { ringField } from "./ringField.js";
 import { vertex } from "./materials/air.js";
@@ -80,6 +80,7 @@ export function createPlanet(
   if (p.rings) defines.RINGS = 1;
   if (!profile) defines.AIRLESS = 1;
   const uniforms = {
+    meshBlend: { value: 1 },
     sunDirection: { value: sun },
     blockers: { value: blockers },
     microMap: { value: p.microRelief ? maps.get(p.microRelief) : null },
@@ -113,12 +114,13 @@ export function createPlanet(
     }),
   );
   axis.add(surface);
+  const shellBlend = { value: 1 };
   let air: Mesh | undefined;
   if (profile) {
     air = new Mesh(
       pool.get(quality.smallSegments, 1.05),
       new ShaderMaterial({
-        uniforms,
+        uniforms: { ...uniforms, meshBlend: shellBlend },
         vertexShader: vertex,
         defines,
         fragmentShader: limb,
@@ -174,13 +176,14 @@ export function createPlanet(
       radiusPixels: number,
       scale: number,
     ) {
-      const segments = sphereSegments(radiusPixels, !!p.relief, scale);
-      surface.geometry = pool.get(segments);
-      if (air)
-        air.geometry = pool.get(
-          Math.min(segments, quality.mediumSegments),
-          1.05,
-        );
+      const level = sphereLevel(radiusPixels, !!p.relief, scale);
+      surface.geometry = pool.get(level.segments);
+      uniforms.meshBlend.value = level.blend;
+      if (air) {
+        const shell = sphereLevel(radiusPixels, false, scale, true);
+        air.geometry = pool.get(shell.segments, 1.05);
+        shellBlend.value = shell.blend;
+      }
       uniforms.detailQuality.value =
         MathUtils.smoothstep(
           radiusPixels,

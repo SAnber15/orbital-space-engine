@@ -2,20 +2,22 @@
 // scale lets the same optical model work at any engine distance.
 export const vertex = /* glsl */ `
   uniform vec3 sunDirection;
+  uniform float meshBlend;
+  attribute vec3 parentA,parentB;
   #ifdef DISPLACE
     uniform sampler2D detailMap;
     uniform float spin,reliefScale,nearDetail;
     // Stereographic dilation about the eye-facing pole redistributes the
     // existing sphere without opening a seam or changing its outer radius.
     vec3 concentrate(vec3 p,vec3 axis) {
-      float k=mix(1.,.20,nearDetail), z=dot(p,axis), a=1.+k*k,b=1.-k*k;
+      float k=mix(1.,.155,nearDetail), z=dot(p,axis), a=1.+k*k,b=1.-k*k;
       return (2.*k*(p-z*axis)+(a*z+b)*axis)/(a+b*z);
     }
     float elevation(vec3 p) {
       float c=cos(spin),s=sin(spin);
       vec3 n=vec3(c*p.x+s*p.z,p.y,-s*p.x+c*p.z);
       vec2 uv=vec2(atan(n.z,-n.x)*.159154943,asin(clamp(n.y,-1.,1.))*.318309886+.5);
-      float level=2.-nearDetail;
+      float level=2.-1.30*nearDetail;
       float h=textureLod(detailMap,uv,level).b;
       vec2 polar=vec2(.45,.53)+n.xz*vec2(.20,.32);
       h=mix(h,textureLod(detailMap,polar,level).b,smoothstep(.89,.985,abs(n.y)));
@@ -29,14 +31,23 @@ export const vertex = /* glsl */ `
     }
   #endif
   varying vec3 point, viewRay, lightRay;
+  vec3 displaced(vec3 p,vec3 eye){
+    #ifdef DISPLACE
+      p=concentrate(p,eye);
+      p*=1.+elevation(p);
+    #endif
+    return p;
+  }
   void main() {
     mat3 axes = transpose(mat3(modelMatrix));
-    point=position;
-    #ifdef DISPLACE
-      vec3 eye=normalize(axes*(cameraPosition-modelMatrix[3].xyz));
-      point=concentrate(position,eye);
-      point*=1.+elevation(point);
-    #endif
+    vec3 eye=normalize(axes*(cameraPosition-modelMatrix[3].xyz));
+    point=displaced(position,eye);
+    if(meshBlend<1. && any(notEqual(parentA,parentB))){
+      // Interpolate after displacement. Interpolating height first would
+      // still move the silhouette on the frame where the grid doubles.
+      vec3 coarse=.5*(displaced(parentA,eye)+displaced(parentB,eye));
+      point=mix(coarse,point,meshBlend);
+    }
     vec4 world = modelMatrix * vec4(point, 1.);
     viewRay = axes * (cameraPosition - world.xyz);
     lightRay = normalize(axes * sunDirection);

@@ -90,7 +90,8 @@ export const starVertex = /* glsl */ `
       float distance = length(radial);
       float strength = smoothstep(.025,.22,starSpread)*(1.-smoothstep(.48,.96,starSpread));
       float len = min(64.*spread,distance*.14*(1.-starSpread)*(.55+fract(m*71.)));
-      if(len>1. && strength>0.){
+      strength*=smoothstep(1.,3.,len);
+      if(strength>0.){
         vec2 tail = radial/max(1.,distance)*len;
         trail = vec3(tail/spread,strength*(.25+.55*fract(m*31.)));
         // Center the sprite halfway down the stroke to avoid clipping the tail.

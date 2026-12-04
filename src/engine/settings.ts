@@ -41,11 +41,14 @@ export const inputSettings = {
 export const qualitySettings = {
   smallRadius: 64,
   largeRadius: 210,
-  smallSegments: 48,
-  mediumSegments: 128,
-  closeBudgetSegments: 192,
-  largeSegments: 256,
-  reliefSegments: 512,
+  // Each sphere doubles the previous grid. New vertices begin on the
+  // coarser triangle before moving to their displaced surface positions.
+  smallSegments: 40,
+  mediumSegments: 160,
+  largeSegments: 320,
+  reliefSegments: 640,
+  closeBudgetSegments: 160,
+  detailResponse: 8,
   slowFrameSeconds: 0.046,
   fastFrameSeconds: 0.023,
   sampleFrames: 12,

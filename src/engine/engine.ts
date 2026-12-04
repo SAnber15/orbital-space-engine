@@ -1,6 +1,10 @@
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
-import { renderSettings, type TravelSettings } from "./settings.js";
+import {
+  qualitySettings,
+  renderSettings,
+  type TravelSettings,
+} from "./settings.js";
 import {
   projectMarkers,
   projectLandmarks,
@@ -69,6 +73,7 @@ export class SpaceEngine {
   private planets = new Map<Group, ReturnType<typeof createPlanet>>();
   private byId = new Map<string, ReturnType<typeof createPlanet>>();
   private highlighted: Target = null;
+  private detailScale = 1;
   private belts = new Map<Group, Mesh>();
   private spheres = new SpherePool();
   private grain = noiseTexture();
@@ -376,6 +381,15 @@ export class SpaceEngine {
   advance(dt: number) {
     if (this.disposed) return;
     if (!this.playing && this.scale.value < 1) this.fullResolution();
+    // Ease geometry, shadow and weather budgets through buffer changes.
+    // Reallocating the drawing buffer every frame would stall mobile GPUs.
+    this.detailScale +=
+      (this.scale.value - this.detailScale) *
+      (1 - Math.exp(-qualitySettings.detailResponse * dt));
+    // Reach the exact endpoint so zero-weight shadow passes and higher
+    // grids can actually be released on a sustained low budget.
+    if (Math.abs(this.scale.value - this.detailScale) < 0.0005)
+      this.detailScale = this.scale.value;
     const changed = this.nav.tick(dt);
     if (this.nav.reduced && !changed && !this.dirty) return;
     if (!this.nav.reduced) this.time += dt;
@@ -401,7 +415,11 @@ export class SpaceEngine {
         this.expansion?.options.starTrails,
       );
       const focalPixels =
-        (this.canvas.height * camera.projectionMatrix.elements[5]) / 2;
+        (this.height *
+          this.density *
+          this.detailScale *
+          camera.projectionMatrix.elements[5]) /
+        2;
       for (const planet of this.planets.values()) {
         const distance =
           camera.position.distanceTo(planet.root.position) /
@@ -417,7 +435,7 @@ export class SpaceEngine {
           this.nav.reduced || held ? 0 : dt,
           distance,
           focalPixels / distance,
-          this.scale.value,
+          this.detailScale,
         );
       }
       this.renderer.render(this.scene, camera);
@@ -447,6 +465,7 @@ export class SpaceEngine {
   }
   private fullResolution() {
     this.scale.reset();
+    this.detailScale = 1;
     if (this.renderer.getPixelRatio() !== this.density) {
       this.renderer.setPixelRatio(this.density);
       this.dirty = true;
