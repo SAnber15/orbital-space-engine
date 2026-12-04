@@ -1,4 +1,4 @@
-// The circle narrows into a hollow pointer as the dot meets the rear notch.
+// The circle narrows into a pointer as the dot meets the rear notch.
 // The pointer faces right before the camera bearing rotates the whole icon.
 const durationMs = 220;
 const icons = new WeakMap<

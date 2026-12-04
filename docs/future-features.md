@@ -1,8 +1,8 @@
 # Future feature ideas
 
-## After landmarks and continuous zoom
+## After the close-up pass
 
-1. **Close-up detail.** Stream finer terrain, surface and cloud maps on approach. Improve relief and local shadows around recognizable landmarks. Release unused detail on departure.
+1. **Optional terrain streaming.** The current [close-up pass](surfaces/README.md) uses two shared fields. For closer approaches, stream unique geometry and textures around specific landmarks and release unused tiles on departure.
 2. **Host integration.** Review the public interface last. Make it straightforward for another application to observe planet and landmark selection, changes of orbit, arrivals, cancellations and Home. Keep introductions, guided tours and content panels in the consuming project.
 
 ## Optional explorer features

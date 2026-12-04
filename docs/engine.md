@@ -142,6 +142,7 @@ Start from a surface preset and override only the layers you need in `features`.
 | `atmosphere` | Boolean or partial object. Set RGB molecular optical `depth`, `aerosol` depth and fractional scale `height` (0.0003–0.008). Densities are artistic controls. |
 | `clouds` | Boolean or partial object. Requires atmosphere. Defaults on for ocean. Choose `coverage` (0–1 weather threshold control), `density` (0.1–3), `height` (0.001–0.015 radii to the top) and `map` (green channel). Custom non-ocean weather defaults to the ocean weather map. |
 | `rings` | Boolean or partial object. Choose `map` (radial optical depth) and `debris` (individual fragments). Enables ring framing, the ring pass and wider camera clearance for any surface. |
+| `microRelief` | Optional repeating slope and height map for solid surfaces. Use `"/art/rock-relief.webp"` or `"/art/ice-relief.webp"`. Omit it to skip the extra map. Zero relief also skips it. See [encoding](artwork.md). |
 | `relief` | 0–2. Scales displacement and relief shading. Zero gives a smooth silhouette. Gas uses zero. |
 | `saturation` | 0 for grayscale through 1 for the original surface color, before tint. |
 | `tint` | Linear RGB multipliers, each 0–4, applied beneath optional weather. |
@@ -154,7 +155,7 @@ The engine validates input, resolves the map set and creates one material combin
 
 ## Rendering and flight
 
-Aster integrates cloud density along view rays and samples toward the light for self-shadowing and ground shadows. The same density field extends above the silhouette. Thin cirrus moves separately. Rocky and icy bodies displace mesh vertices with the height map, then shade finer features and sample the local terrain horizon. Gas belts include a sheared oval storm. The sky responds to bright bodies and glare. Other bodies can cast a penumbra across a surface. This uses a finite apparent sun and fixed positions.
+Aster integrates cloud density along view rays and samples toward the light for self-shadowing and ground shadows. The same density field extends above the silhouette. Sunlit close views resolve smaller lobes and channels between cloud tops. Thin cirrus moves separately. Rocky and icy bodies displace mesh vertices with the height map, then shade finer features and sample the local terrain horizon. The mesh concentrates existing vertices on the near hemisphere during approach. Smaller features fade by projected pixel size. Gas belts include a sheared oval storm and narrow streamers. Ringlets share their optical depth with the shadow on the planet. The sky responds to bright bodies and glare. Other bodies can cast a penumbra across a surface. This uses a finite apparent sun and fixed positions.
 
 Flights use the [two adjustable durations](#change-travel-speed). Both lens axes have limits. Wide orbits use available distance and portrait framing to fit the subject. Perspective still stretches shapes near frame edges. Curved paths spend time according to apparent growth, turn and nearby clearance. The camera tracks slightly behind the turn, limits lens changes and eases into drift. Cancel restores the source pose. Skip and reduced motion remain available.
 

@@ -4,7 +4,7 @@ A real-time planetary renderer for the browser. Fly from one world to another, w
 
 [34-second walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
 
-![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/v6/sunrise.jpg)
+![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/surfaces/sunrise.jpg)
 
 *Low orbit over Aster, rendered in WebGL 2. All images here are frames from the explorer.*
 
@@ -31,7 +31,7 @@ Hover over a world, its rings or its name to highlight the object and label toge
 
 **Try a descent.** Open **Destinations** and select **Ember**. Scroll or pinch toward the ground. The camera tilts toward the horizon while keeping the same spot centered. Reverse the gesture to pull back, or use the orbit buttons for preset views.
 
-**Visit a landmark.** Gold markers belong to the current world. Select **Atlas Crater** to inspect it, or follow the dashed gold arrow to **Umbra Basin** on the far side. The **Landmarks** button lists local sites. From anywhere, expand **3 landmarks** under Ember in **Destinations** to fly directly to a site.
+**Visit a landmark.** Gold markers belong to the current world. Select **Atlas Crater** to inspect it, or follow the solid gold arrow to **Umbra Basin** on the far side. The **Landmarks** button lists local sites. From anywhere, expand **3 landmarks** under Ember in **Destinations** to fly directly to a site.
 
 | Ember · wide orbit | Atlas Crater · inspection |
 | --- | --- |
@@ -43,7 +43,9 @@ Hover over a world, its rings or its name to highlight the object and label toge
 | --- | --- |
 | [![Halo and its illuminated rings](docs/v6/halo.jpg)](docs/v6/halo.jpg) | [![The rocky moon Selene in front of Aster](docs/v6/selene.jpg)](docs/v6/selene.jpg) |
 | **Ember · surface inspection** | **Rime · fractured ice** |
-| [![Impact craters viewed from above](docs/v6/terrain.jpg)](docs/v6/terrain.jpg) | [![Rime beside its ringed parent planet](docs/v6/rime.jpg)](docs/v6/rime.jpg) |
+| [![The weathered rim and dark floor of Atlas Crater](docs/surfaces/atlas.jpg)](docs/surfaces/atlas.jpg) | [![Crossing faults and pressure ridges on Rime](docs/surfaces/rime.jpg)](docs/surfaces/rime.jpg) |
+
+[Compare the same locations before and after the terrain update](docs/surfaces/README.md)
 
 <details>
 <summary>Controls and accessibility</summary>
@@ -51,7 +53,7 @@ Hover over a world, its rings or its name to highlight the object and label toge
 | Action | Input |
 | --- | --- |
 | Look around or orbit | Drag or arrow keys. Hold Shift for larger keyboard steps. |
-| Zoom | Wheel, pinch or + / −. Both camera modes share the same distance limits. |
+| Zoom | Wheel, pinch or + / −. Pinching over controls zooms the camera. Ordinary scrolling still moves open lists. |
 | Inspect a spot | Double-click, double-tap or press I for the center |
 | Highlight a world | Hover over it or its name, or Tab to its marker |
 | Choose a destination | Select a body or its label, or press D |
@@ -70,6 +72,7 @@ The explorer respects reduced motion, supports keyboard navigation and offers re
 
 - **One continuous scene.** Four planets and two moons share a coordinate system. A [flight planner](src/engine/flight.ts) curves the camera around nearby bodies and allocates time according to how quickly the destination grows in view.
 - **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Rings and other bodies can partially obscure the sun.
+- **More detail on approach.** The mesh concentrates vertices near the camera. Optional [rock and ice maps](docs/artwork.md) add eroded slopes, pressure ridges and short shadows as you descend.
 - **A stable inspection point.** A [ray hit](src/engine/picking.ts) gives the surface direction independently of mesh resolution. The camera moves above it and holds the body's rotation while weather continues.
 - **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) holds while maps load, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
 
@@ -88,7 +91,10 @@ Add a definition to the [catalog](src/engine/catalog.ts). This example gives a r
   radius: 1.7,
   approach: [-0.94, 0.29, 0.06],
   surface: "ember",
-  features: { atmosphere: false, saturation: 0.1, relief: 1.3 },
+  features: {
+    atmosphere: false, saturation: 0.1, relief: 1.3,
+    microRelief: "/art/rock-relief.webp",
+  },
 }
 ```
 
@@ -111,6 +117,8 @@ Run `npm run build:engine` to produce a local ES module package with TypeScript 
 [Installation and API example](docs/local-package.md) · [Framework-free host](examples/mount.ts) · [Public exports](src/engine/index.ts)
 
 ## Measurements
+
+See the [current close-up comparison](docs/surfaces/README.md) for render timings and map sizes. The following measurements are from v6.
 
 In a local Chrome run on an Apple M1 Pro, two transfers took **3.008 s** and **3.015 s**. Two local moves took **1.503 s** and **1.507 s**. Both durations are configurable per host.
 

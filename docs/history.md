@@ -13,6 +13,8 @@ Between v5 and v6, the opening began expanding the configured system directly. S
 
 Since v6, [Home and free look](architecture.md#find-a-world) share the orbital zoom range. Labels track one point above each globe. Arrows show surface distances and distinguish off-screen anchors from destinations hidden behind a nearer globe. Hover and keyboard focus highlight the body and its label together. The main branch also includes [surface landmarks](architecture.md#surface-landmarks), direct travel from the destination index and continuous zoom into a tilted low orbit.
 
+The [close-up pass](surfaces/README.md) adds reusable rock and ice fields, denser geometry near the camera, finer cloud structure and more detailed rings. The explorer matches orbit control sizes, routes trackpad pinches over controls to the camera and uses filled gold arrows for landmarks.
+
 ## How the history was extracted
 
 The first 16 commits correspond to real changes in the original project. They retain the original authors and author dates. Their subjects describe the engine-specific work. Each carries a `Source-commit` reference to its original revision. The committer dates record the import.

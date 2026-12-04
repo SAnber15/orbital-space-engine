@@ -20,20 +20,21 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 | Maps and thumbnails | [textures.ts](../src/engine/textures.ts) · [public/art](../public/art) | Decode, sharing, cleanup and locally served files |
 | Globe construction | [planets.ts](../src/engine/planets.ts) · [ringField.ts](../src/engine/ringField.ts) | Geometry, uniforms, tilted groups and ring fragments |
 | Shading | [air](../src/engine/materials/air.ts) · [weather](../src/engine/materials/weather.ts) · [terrain](../src/engine/materials/terrain.ts) · [surface](../src/engine/materials/surface.ts) | Atmosphere, cloud volumes, ground detail and the final combination |
+| Close terrain | [microRelief.ts](../src/engine/materials/microRelief.ts) · [relief.py](../src/scene/art/relief.py) | Tune projection, slope strength, local shadows or the generated rock and ice fields |
 | Sun and sky | [lighting.ts](../src/engine/lighting.ts) · [sky.ts](../src/engine/sky.ts) · [skyShaders.ts](../src/engine/skyShaders.ts) | Eclipses, exposure, star placement, glare and trails |
 | Ocean, bands and rings | [ocean](../src/engine/materials/ocean.ts) · [gas](../src/engine/materials/gas.ts) · [rings](../src/engine/materials/rings.ts) · [sampling](../src/engine/materials/sampling.ts) | Surface-specific lighting, storms, ring shadows and shared texture sampling |
 | Camera framing | [views.ts](../src/engine/views.ts) | Home, orbit and low views, rotation and zoom |
 | Trip behavior | [navigation.ts](../src/engine/navigation.ts) · [flight.ts](../src/engine/flight.ts) | Camera state, interruption, curve planning, clearance and easing |
 | Surface landmarks | [Catalog](../src/engine/catalog.ts) · [Coordinates](../src/engine/landmarks.ts) · [Index](../src/explorer/Landmarks.tsx) | Define named sites, follow tilt and rotation, or change the location list |
 | Surface inspection | [picking.ts](../src/engine/picking.ts) · [engine.ts](../src/engine/engine.ts) · [views.ts](../src/engine/views.ts) | Nearest globe hit, held longitude and close camera pose |
-| Drag, tap, pinch and wheel | [input.ts](../src/engine/input.ts) | Pointer gestures and cleanup |
+| Drag, tap, pinch and wheel | [input.ts](../src/engine/input.ts) · [zoomGestures.ts](../src/explorer/zoomGestures.ts) | Canvas gestures, camera zoom over explorer controls and native list scrolling |
 | Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) · [geometry.ts](../src/engine/geometry.ts) | Pixel limits and adaptation under load |
 | Opening | [settings](../src/engine/settings.ts) · [clock](../src/engine/intro.ts) · [light](../src/engine/lightField.ts) · [expansion](../src/engine/expansion.ts) | Timing, readiness, spiral and temporary 3D transforms |
 | Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) · [openingScene.ts](../src/explorer/openingScene.ts) | Replay policy, accessibility and opening controls |
 | Anchor, direction and obstruction | [markers.ts](../src/engine/markers.ts) | Project the top of each globe, check the center and label against nearer globes and report its visible outline |
 | Label placement | [markerLayout.ts](../src/explorer/markerLayout.ts) | Keep names clear of controls, arrange edge arrows and fit hidden destinations around a foreground globe |
 | Label movement and text | [markerLabels.ts](../src/explorer/markerLabels.ts) | Follow the anchor, ease spacing changes, format distances and describe the blocker |
-| Circle and arrow animation | [markerIcon.ts](../src/explorer/markerIcon.ts) · [explorer.css](../src/explorer/explorer.css) | Change the reversible outline, timing, dashed stroke and compact label style |
+| Circle and arrow animation | [markerIcon.ts](../src/explorer/markerIcon.ts) · [explorer.css](../src/explorer/explorer.css) | Change the reversible outline, timing, gold landmark fill, dashed world stroke and compact label style |
 | Hover and keyboard focus | [highlight.ts](../src/explorer/highlight.ts) · [surface.ts](../src/engine/materials/surface.ts) · [rings.ts](../src/engine/materials/rings.ts) | Match a picked body to its label. Adjust the rim and ring tint in the shaders and the label style in the explorer CSS. |
 | Links and destination data | [destinations.ts](../src/explorer/destinations.ts) · [DestinationList.tsx](../src/explorer/DestinationList.tsx) | Resolve URLs, thumbnails, history and the development example |
 | Buttons, keyboard and styles | [Explorer.tsx](../src/explorer/Explorer.tsx) · [Controls.tsx](../src/explorer/Controls.tsx) · [Glyph.tsx](../src/explorer/Glyph.tsx) · [explorer.css](../src/explorer/explorer.css) | Screen state, shortcuts, help, icons and responsive layout |

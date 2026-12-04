@@ -55,11 +55,13 @@ Only the current world's landmarks appear in the scene. On Ember, **Atlas Crater
 
 | Continuous descent | Low orbit shortcut |
 | --- | --- |
-| [![Looking toward the horizon while zooming toward the center of Ember](navigation/descent.jpg)](navigation/descent.jpg) | [![Atlas Crater on the angled ground with two dashed arrows above the horizon](navigation/horizon.jpg)](navigation/horizon.jpg) |
+| [![Looking toward the horizon while zooming toward the center of Ember](navigation/descent.jpg)](navigation/descent.jpg) | [![Atlas Crater on the angled ground with two filled gold arrows above the horizon](navigation/horizon.jpg)](navigation/horizon.jpg) |
 
 Scroll, pinch or use **+** and **−** to move continuously. In orbit around a solid world, the camera tilts as it descends and keeps the central patch of ground in view. Drag to move across the surface. Free look preserves the viewing direction while zooming. The **Low orbit** button still flies to an authored pass, where dragging turns the camera in place. Ringed worlds keep a safe distance from their rings.
 
-Visible pins follow the rotating surface. Names stay upright. A thin line connects a displaced pin to its location. A solid gold arrow indicates an off-screen site. A dashed one sits beyond the visible horizon and points inward toward a hidden site. When the horizon is outside the frame, the edge arrow indicates the surface direction. Arrows show straight-line distance from the camera. In tight spaces a compact arrow reveals its name on hover or keyboard focus.
+The [explorer gesture handler](../src/explorer/zoomGestures.ts) routes trackpad pinches and two-finger gestures over controls to the camera. The canvas handles its own input. Ordinary scrolling still works inside open lists, and explicit browser zoom shortcuts remain available.
+
+Visible pins follow the rotating surface. Names stay upright. A thin line connects a displaced pin to its location. All landmark arrows are filled gold. World arrows keep their outlines. A hidden site gets an inward arrow just beyond the visible horizon. When the horizon is outside the frame, the edge arrow indicates the surface direction. Arrows show straight-line distance from the camera. In tight spaces a compact arrow reveals its name on hover or keyboard focus.
 
 Select a pin, arrow or entry in **Landmarks** to inspect that site. The camera centers the location and holds its longitude. Zoom back out to release the selection, or choose **Wide orbit** for the original approach. **L** toggles both world and landmark markers.
 
@@ -71,7 +73,7 @@ The descent and pass above used the optimized local build in Chrome at 1440 × 9
 
 ### Local navigation checks
 
-A Chrome sweep rotated and zoomed around Ember at 1120 × 700, 390 × 844, 320 × 568 and 740 × 360. All 216 sampled views retained their markers and kept visible names and icons within the frame. This check used reduced motion. Compact arrows were checked by icon bounds. Separate touch emulation covered pinch zoom and interrupted travel. Physical phone testing remains open.
+A Chrome sweep rotated and zoomed around Ember at 1120 × 700, 390 × 844, 320 × 568 and 740 × 360. All 216 sampled views retained their markers and kept visible names and icons within the frame. This check used reduced motion. Compact arrows were checked by icon bounds. Separate touch emulation covered pinch zoom and interrupted travel. In Chrome, a synthesized trackpad pinch over **Low orbit** changed the camera altitude while the viewport scale stayed at 1 and the toolbar width held steady. Dispatched WebKit gesture events produced the same behavior. Physical trackpad and phone testing remain open.
 
 ## Follow a double-click
 
@@ -87,7 +89,7 @@ The browser loop supplies elapsed seconds. A game or offline capture tool can in
 
 The camera pose determines the apparent size of each body. The [sphere pool](../src/engine/geometry.ts) shares buffers at a few resolutions. The [frame budget](../src/engine/resolution.ts) responds to sustained slow frames and restores detail gradually. Resolution changes leave CSS hit coordinates and labels alone.
 
-[Planet construction](../src/engine/planets.ts) combines a preset, overrides and shared textures. The [surface shader](../src/engine/materials/surface.ts) assembles the relevant layers. Light crosses an atmosphere with separate molecular and aerosol profiles. Cloud rays sample density and approximate the light reaching each sample. Height maps displace rocky surfaces, while smaller features change shading. The star field sits behind the scene, so planets occlude outgoing trails during the reveal.
+[Planet construction](../src/engine/planets.ts) combines a preset, overrides and shared textures. The [surface shader](../src/engine/materials/surface.ts) assembles the relevant layers. Light crosses an atmosphere with separate molecular and aerosol profiles. Cloud rays sample density and approximate the light reaching each sample. On approach, the vertex shader concentrates the existing sphere mesh toward the eye and samples a finer height level. Optional rotating rock and ice fields add slopes, color and local shadows. These fine features affect shading. Picking and clearance still use reference spheres. [Compare close views](surfaces/README.md). The star field sits behind the scene, so planets occlude outgoing trails during the reveal.
 
 ## Resource ownership
 
