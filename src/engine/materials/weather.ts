@@ -100,16 +100,20 @@ export const weather = /* glsl */ `
   float groundShadow(vec3 p,vec3 l,float pixel,float sigma) {
     if(dot(p,l)<-.06) return 1.;
     float reach=min(shellExit(p,l,1.+.82*cloudHeight),8.*cloudHeight);
-    float steps=mix(2.,6.,detailQuality);
+    // Long grazing rays pass through several separated banks. Resolve
+    // the intervening gaps instead of projecting a few broad stripes.
+    float grazing=1.-smoothstep(.04,.52,dot(p,l));
+    float steps=mix(2.,6.+6.*grazing,detailQuality);
     float stepSize=reach/steps;
     float depth=0.;
-    for(int i=0;i<6;i++) {
+    for(int i=0;i<12;i++) {
       float weight=min(1.,steps-float(i));
       if(weight<=0.) break;
       float center=(float(i)+.5*weight)*stepSize;
-      depth+=weight*cloudAt(p+l*center,max(pixel,stepSize*.12),false);
+      float footprint=max(pixel,max(stepSize*.09,center*SUN_RADIUS));
+      depth+=weight*cloudAt(p+l*center,footprint,false);
     }
-    return .23+.77*exp(-depth*stepSize*sigma);
+    return mix(1.,.23+.77*exp(-depth*stepSize*sigma),smoothstep(-.06,.0,dot(p,l)));
   }
 
   // Integrate toward the ground or across the entire visible chord. A fixed
@@ -229,7 +233,9 @@ export const weather = /* glsl */ `
     float fiber=filaments(columnPoint,pixel);
     float area=clamp(.04+.74*front+.65*fiber,0.,1.);
     float fraction=mix(1.,.014+.986*area*area*area,weight);
-    surface*=mix(1.,groundShadow(ground,l,pixel,sigma),fraction);
+    float shade=mix(1.,groundShadow(ground,l,pixel,sigma),fraction);
+    // A cloud blocks the warm beam more strongly than diffuse blue sky.
+    surface*=mix(vec3(.0,.048,.13),vec3(1.),shade);
     // Spend extra samples on sunlit crowns. Keep grazing and night
     // views on the shorter march even when the camera is close.
     float crown=(1.-unresolved)*smoothstep(.0,.48,dot(ground,l));
