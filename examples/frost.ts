@@ -1,6 +1,6 @@
 import type { Body } from "../src/engine/system";
 
-// A fifth world assembled entirely from shipped layers. Append this object
+// An optional world assembled entirely from shipped layers. Append this object
 // to any system with room at the specified coordinates.
 export const frost: Body = {
   id: "frost",

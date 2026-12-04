@@ -140,7 +140,7 @@ test("narrow touch navigation, direct orbit, low pass and graphics-free startup"
 test("a separate host can add a moon, fly on its own clock, pick it and remove it", async ({
   page: p,
 }) => {
-  // Serve an empty host with no app, router, React or portfolio mounted.
+  // Serve an empty host with no app, router or React mounted.
   await p.route("**/engine-host.html", (r) =>
     r.fulfill({
       contentType: "text/html",
