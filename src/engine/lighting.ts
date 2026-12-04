@@ -1,3 +1,4 @@
+import { clearance } from "./system.js";
 import {
   MathUtils,
   Vector3,
@@ -24,7 +25,7 @@ export function eclipseSources(
     if (
       z <= 0 ||
       delta.clone().cross(sun).length() >
-        b.radius + 1.8 * receiver.radius + solarRadius * z
+        b.radius + clearance(receiver) + solarRadius * z
     )
       continue;
     delta.applyQuaternion(inverseAxis).divideScalar(receiver.radius);
@@ -67,4 +68,41 @@ export function skyExposure(
     brightness += coverage * (0.18 + 0.82 * phase);
   }
   return MathUtils.clamp(1 / (1 + 2.7 * brightness + 0.92 * glare), 0.18, 1);
+}
+
+// Broad reflected colour in linear light. Use the same tint for a
+// planet's rings and for the illuminated face seen from a nearby moon.
+export function reflectedTint(body: Body) {
+  const c =
+    body.surface === "ocean"
+      ? new Vector3(0.34, 0.57, 1)
+      : body.surface === "ice"
+        ? new Vector3(0.68, 0.86, 1)
+        : body.surface === "ember"
+          ? new Vector3(0.68, 0.36, 0.19)
+          : new Vector3(1, 0.76, 0.53);
+  return c.multiply(new Vector3(...(body.features?.tint ?? [1, 1, 1])));
+}
+
+export function parentLight(
+  body: Body,
+  bodies: Body[],
+  sun: Vector3,
+  inverseAxis: Quaternion,
+) {
+  const parent = bodies.find((b) => b.id === body.parentId);
+  const direction = new Vector3(),
+    color = new Vector3();
+  if (parent) {
+    direction.fromArray(parent.center).sub(new Vector3(...body.center));
+    const size = parent.radius / direction.length();
+    const angle = direction.clone().negate().angleTo(sun);
+    const phase =
+      (Math.sin(angle) + (Math.PI - angle) * Math.cos(angle)) / Math.PI;
+    color
+      .copy(reflectedTint(parent))
+      .multiplyScalar(0.58 * size * size * phase);
+    direction.normalize().applyQuaternion(inverseAxis);
+  }
+  return { direction, color };
 }

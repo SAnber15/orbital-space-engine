@@ -39,7 +39,9 @@ export const cameraSettings = {
   // Distances are center-to-eye multiples of body radius. Navigation
   // rejects close views that would enter a globe or its ring envelope.
   lowOrbitRadii: 1.067,
-  ringPassRadii: 1.95,
+  // Reference distance for the default belt. Wider or narrower belts
+  // shift the track by the difference in their outer radii.
+  ringPassRadii: 1.858,
   maxOrbitRadii: 10,
   // Continuous zoom. Distances are in body radii above the safe near limit.
   lowEnter: 0.27,

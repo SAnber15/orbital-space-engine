@@ -2,12 +2,10 @@ import { air, limbMain } from "./air.js";
 import { gas } from "./gas.js";
 import { microRelief } from "./microRelief.js";
 import { ocean } from "./ocean.js";
-import { ringProfile } from "./rings.js";
+import { ringProfile, ringShadow } from "./rings.js";
 import { sampling } from "./sampling.js";
 import { terrain } from "./terrain.js";
 import { weather } from "./weather.js";
-
-export { rings } from "./rings.js";
 
 // Compose the atmosphere shell and the opaque disk from the same layer
 // library. Planet features select the active branches at shader compile time.
@@ -15,6 +13,7 @@ export const limb = air + sampling + weather + limbMain;
 export const globe =
   air +
   ringProfile +
+  ringShadow +
   sampling +
   weather +
   microRelief +
@@ -23,6 +22,7 @@ export const globe =
   gas +
   /* glsl */ `
   uniform float saturation;
+  uniform vec3 parentDirection,parentColor;
   void main() {
     vec3 n=normalize(point),v=normalize(viewRay),l=lightRay;
     float day=dot(n,l),mu=max(0.,dot(n,v));
@@ -37,7 +37,7 @@ export const globe =
       ringLight=ringShadow(n,l);
     #endif
     float lit=unobscured(point)*ringLight;
-    vec3 fill=vec3(.022,.030,.049);
+    vec3 fill=vec3(.022,.030,.049)+parentColor*max(0.,dot(n,parentDirection));
     n=rotatePole(n,spin);
     l=rotatePole(l,spin);
     v=rotatePole(v,spin);

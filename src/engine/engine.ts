@@ -420,6 +420,7 @@ export class SpaceEngine {
           this.detailScale *
           camera.projectionMatrix.elements[5]) /
         2;
+      camera.updateMatrixWorld();
       for (const planet of this.planets.values()) {
         const distance =
           camera.position.distanceTo(planet.root.position) /
@@ -436,6 +437,9 @@ export class SpaceEngine {
           distance,
           focalPixels / distance,
           this.detailScale,
+          this.renderer,
+          camera,
+          focalPixels,
         );
       }
       this.renderer.render(this.scene, camera);

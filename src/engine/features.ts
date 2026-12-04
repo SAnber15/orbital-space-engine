@@ -1,3 +1,4 @@
+import { ringDefaults, validRings, type RingSettings } from "./ringSettings.js";
 import type { Body, Surface, Triple } from "./system.js";
 
 type Layer<T> = boolean | Partial<T>;
@@ -8,14 +9,13 @@ type Clouds = {
   density: number;
   height: number;
 };
-type Rings = { map: string; debris: boolean };
 
 // All lengths here are fractions of the body's radius. Angles are radians,
 // angular speeds radians per second. Optional layers inherit their preset.
 export type PlanetFeatures = {
   atmosphere?: Layer<Atmosphere>;
   clouds?: Layer<Clouds>;
-  rings?: Layer<Rings>;
+  rings?: Layer<RingSettings>;
   relief?: number;
   // Optional repeating slope/height field for close approaches.
   microRelief?: string;
@@ -82,9 +82,9 @@ export function resolvePlanet(b: Body) {
     density: 1,
     height: 0.004,
   });
-  const rings = layer<Rings>(f.rings, gas, {
-    map: gas && b.maps ? b.maps.detail : "/art/rings.webp",
-    debris: true,
+  const rings = layer<RingSettings>(f.rings, gas, {
+    ...ringDefaults,
+    map: gas && b.maps ? b.maps.detail : ringDefaults.map,
   });
   return {
     terrain,
@@ -137,7 +137,7 @@ export function validateFeatures(b: Body) {
   for (const [key, keys] of [
     ["atmosphere", ["depth", "aerosol", "height"]],
     ["clouds", ["map", "coverage", "density", "height"]],
-    ["rings", ["map", "debris"]],
+    ["rings", Object.keys(ringDefaults)],
   ] as const) {
     const v = f[key];
     if (v !== undefined && typeof v !== "boolean") check(v, [...keys], key);
@@ -178,5 +178,5 @@ export function validateFeatures(b: Body) {
       !range(c.height, 0.001, 0.015))
   )
     fail("clouds (require atmosphere)");
-  if (r && (!url(r.map) || typeof r.debris !== "boolean")) fail("rings");
+  if (r && !validRings(r)) fail("rings");
 }

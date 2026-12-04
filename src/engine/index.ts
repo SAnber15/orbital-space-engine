@@ -26,3 +26,4 @@ export {
   travelSettings,
   type TravelSettings,
 } from "./settings.js";
+export { ringDefaults, type RingSettings } from "./ringSettings.js";

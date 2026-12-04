@@ -1,4 +1,9 @@
-import { hasRings, validateFeatures, type PlanetFeatures } from "./features.js";
+import { ringClearance } from "./ringSettings.js";
+import {
+  resolvePlanet,
+  validateFeatures,
+  type PlanetFeatures,
+} from "./features.js";
 // One scene unit is 1,000 km. Positions are fixed in a common right-handed
 // frame. Distances are compressed for the fictional system, never per shot.
 export type Triple = [number, number, number];
@@ -34,7 +39,10 @@ export type System = {
   bodies: Body[];
 };
 export { system } from "./catalog.js";
-export const clearance = (b: Body) => b.radius * (hasRings(b) ? 1.87 : 1.052);
+export function clearance(b: Body) {
+  const rings = resolvePlanet(b).rings;
+  return b.radius * (rings ? ringClearance(rings) : 1.052);
+}
 export function validateSystem(s: System) {
   const ids = new Set<string>();
   const vector = (v: Triple) => v.length === 3 && v.every(Number.isFinite);

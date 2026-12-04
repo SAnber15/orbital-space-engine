@@ -1,3 +1,4 @@
+import { ringDefaults } from "./ringSettings.js";
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { cameraSettings as lens } from "./cameraSettings.js";
 import type { Pose } from "./flight.js";
@@ -46,7 +47,13 @@ export function homePose(s: System, aspect: number): Pose {
 }
 
 function closeRadius(b: Body) {
-  return b.radius * (hasRings(b) ? lens.ringPassRadii : lens.lowOrbitRadii);
+  const rings = resolvePlanet(b).rings;
+  return (
+    b.radius *
+    (rings
+      ? lens.ringPassRadii + rings.outerRadius - ringDefaults.outerRadius
+      : lens.lowOrbitRadii)
+  );
 }
 export function limits(s: System, b: Body) {
   // Keep the whole inspection sphere clear of every neighboring body.
@@ -301,25 +308,41 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     new Vector3(0, 0, 1),
     b.surface === "ember" ? 0.24 : b.surface === "ice" ? 0.09 : -0.16,
   );
-  const ring = hasRings(b);
+  const { inclination, tilt, rings } = resolvePlanet(b);
   let radial: Vector3, direction: Vector3, vertical: Vector3;
-  if (ring) {
-    const { inclination, tilt } = resolvePlanet(b);
+  if (rings) {
     vertical = new Vector3(0, 1, 0).applyEuler(
       new Euler(inclination, 0, tilt, "ZXY"),
     );
     radial = new Vector3(...b.approach).projectOnPlane(vertical).normalize();
     if (radial.lengthSq() < 0.1)
-      radial = new Vector3(1, 0, 0).projectOnPlane(vertical).normalize();
+      radial = new Vector3()
+        .copy(Math.abs(vertical.y) < 0.9 ? up : new Vector3(1, 0, 0))
+        .projectOnPlane(vertical)
+        .normalize();
     radial.applyAxisAngle(vertical, seconds * lens.ringRadiansPerSecond);
     const tangent = vertical.clone().cross(radial);
+    // Frame the limb consistently for other belt sizes. Leave more of
+    // the planet visible when a portrait crop narrows the horizontal view.
+    const limb = Math.asin(b.radius / closeRadius(b));
+    const offset = MathUtils.lerp(
+      -0.055,
+      0.107,
+      MathUtils.smoothstep(aspect, 0.5, 1.2),
+    );
     direction = radial
       .clone()
       .negate()
-      .addScaledVector(tangent, 0.38)
-      .addScaledVector(vertical, -0.12)
+      .addScaledVector(tangent, Math.tan(limb + offset))
+      .addScaledVector(vertical, -0.139)
       .normalize();
-    radial.addScaledVector(vertical, 0.065).normalize();
+    // Skim above the midplane with the far limb in view.
+    radial
+      .addScaledVector(
+        vertical,
+        ((0.031 + 0.72 * rings.thickness) * b.radius) / closeRadius(b),
+      )
+      .normalize();
   } else {
     const side = new Vector3(...b.approach).projectOnPlane(sun);
     if (side.lengthSq() < 1e-6)

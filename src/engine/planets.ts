@@ -2,14 +2,14 @@ import { landmarkNormal, landmarkRadii } from "./landmarks.js";
 import {
   BackSide,
   DataTexture,
-  DoubleSide,
+  Vector2,
   Group,
   LinearFilter,
-  InstancedMesh,
+  type PerspectiveCamera,
+  type WebGLRenderer,
   Mesh,
   RepeatWrapping,
   RGFormat,
-  RingGeometry,
   ShaderMaterial,
   MathUtils,
   type Texture,
@@ -17,12 +17,14 @@ import {
 } from "three";
 import { sphereLevel, type SpherePool } from "./geometry.js";
 import { qualitySettings as quality } from "./settings.js";
-import { ringField } from "./ringField.js";
+import { ringField, shadowUniforms } from "./ringField.js";
 import { vertex } from "./materials/air.js";
-import { globe, rings, limb } from "./materials/surface.js";
+import { ringVolume } from "./ringVolume.js";
+import { iceFraction } from "./ringSettings.js";
+import { globe, limb } from "./materials/surface.js";
 import type { Body } from "./system.js";
 import { resolvePlanet } from "./features.js";
-import { eclipseSources } from "./lighting.js";
+import { eclipseSources, reflectedTint, parentLight } from "./lighting.js";
 import { solarRadius } from "./skyShaders.js";
 
 // Adjacent Z slices are stored side by side in R and G. The offset must
@@ -79,8 +81,30 @@ export function createPlanet(
   if (p.clouds) defines.CLOUDS = 1;
   if (p.rings) defines.RINGS = 1;
   if (!profile) defines.AIRLESS = 1;
+  const bounce = parentLight(
+    body,
+    bodies,
+    sun,
+    axis.quaternion.clone().invert(),
+  );
   const uniforms = {
+    ...shadowUniforms(),
     meshBlend: { value: 1 },
+    clock: { value: 0 },
+    rotationSpeed: { value: p.rings?.rotationSpeed ?? 0 },
+    eyeLocal: { value: new Vector3() },
+    focalLength: { value: 1 },
+    parentDirection: { value: bounce.direction },
+    parentColor: { value: bounce.color },
+    planetTint: { value: reflectedTint(body) },
+    band: { value: new Vector2(p.rings?.innerRadius, p.rings?.outerRadius) },
+    thickness: { value: p.rings?.thickness },
+    density: { value: p.rings?.density },
+    variation: { value: p.rings?.bandVariation },
+    dustDensity: { value: p.rings?.dustDensity },
+    ice: { value: p.rings ? iceFraction(p.rings) : 0 },
+    pixelRadius: { value: 1 },
+    halfDepth: { value: 0.02 },
     sunDirection: { value: sun },
     blockers: { value: blockers },
     microMap: { value: p.microRelief ? maps.get(p.microRelief) : null },
@@ -134,26 +158,17 @@ export function createPlanet(
     air.renderOrder = 1;
     axis.add(air);
   }
-  const fragments = p.rings?.debris ? ringField(sun) : null;
-  if (fragments) axis.add(fragments);
-  let belt: Mesh | undefined;
-  if (p.rings) {
-    belt = new Mesh(
-      new RingGeometry(1.17, 1.79, 240).rotateX(-Math.PI / 2),
-      new ShaderMaterial({
+  const fragments = p.rings?.debris
+    ? ringField(
+        p.rings,
         uniforms,
-        vertexShader: vertex,
         defines,
-        fragmentShader: rings,
-        side: DoubleSide,
-        transparent: true,
-        depthWrite: false,
-        forceSinglePass: true,
-      }),
-    );
-    belt.renderOrder = 2;
-    axis.add(belt);
-  }
+        sun.clone().applyQuaternion(axis.quaternion.clone().invert()),
+      )
+    : null;
+  if (fragments) axis.add(fragments.root);
+  const belt = p.rings ? ringVolume(p.rings, uniforms, defines) : undefined;
+  if (belt) axis.add(belt);
   return {
     root,
     belt,
@@ -175,6 +190,9 @@ export function createPlanet(
       distanceInRadii: number,
       radiusPixels: number,
       scale: number,
+      renderer: WebGLRenderer,
+      camera: PerspectiveCamera,
+      focal: number,
     ) {
       const level = sphereLevel(radiusPixels, !!p.relief, scale);
       surface.geometry = pool.get(level.segments);
@@ -195,19 +213,38 @@ export function createPlanet(
       // move the horizon or the terrain under a landmark.
       uniforms.nearDetail.value =
         1 - MathUtils.smoothstep(distanceInRadii, 1.08, 1.95);
-      rotationTime += spinDelta;
-      if (fragments) {
-        fragments.visible = distanceInRadii < 4;
-        fragments.rotation.y = seconds * 0.002;
+      if (p.rings) {
+        axis.updateWorldMatrix(true, false);
+        axis.worldToLocal(uniforms.eyeLocal.value.copy(camera.position));
+        uniforms.focalLength.value = focal;
+        uniforms.clock.value = seconds;
+        uniforms.pixelRadius.value = radiusPixels;
+        // Convolve the thin core with a pixel at a distance, preserving
+        // the integrated column as its apparent thickness becomes subpixel.
+        uniforms.halfDepth.value =
+          8 *
+          Math.hypot(
+            p.rings.thickness / 6,
+            (0.29 * Math.max(0.08, 1 - p.rings.outerRadius / distanceInRadii)) /
+              Math.max(12, radiusPixels),
+          );
       }
+      rotationTime += spinDelta;
+      fragments?.update(
+        renderer,
+        camera,
+        uniforms.eyeLocal.value,
+        focal,
+        uniforms.detailQuality.value,
+      );
       uniforms.spin.value =
         p.longitude + ((rotationTime * p.spin) % (2 * Math.PI));
       uniforms.wind.value = seconds * 0.00026;
     },
     dispose() {
+      fragments?.dispose();
       axis.traverse((child) => {
         if (child instanceof Mesh) {
-          if (child instanceof InstancedMesh) child.dispose();
           if (child !== surface && child !== air) child.geometry.dispose();
           child.material.dispose();
         }
