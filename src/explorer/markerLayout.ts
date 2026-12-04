@@ -221,3 +221,33 @@ export function placeEdge(
   if (best) occupied.push(best.bounds);
   return best;
 }
+
+// Last resort on small screens. Keep the full touch target and accessible
+// name even if there is only room for the arrow until hover or focus.
+export function placeCompact(
+  tx: number,
+  ty: number,
+  w: number,
+  h: number,
+  occupied: Box[],
+) {
+  let best: Placement | undefined,
+    score = Infinity;
+  const consider = (x: number, y: number) => {
+    const cost = Math.hypot(x - tx, y - ty);
+    if (cost >= score || occupied.some((b) => overlaps(b, box(x, y, 46, 46))))
+      return;
+    score = cost;
+    best = { x, y, west: x > w / 2 };
+  };
+  for (let x = 28; x <= w - 28; x += 4) {
+    consider(x, 30);
+    consider(x, h - 30);
+  }
+  for (let y = 30; y <= h - 30; y += 4) {
+    consider(28, y);
+    consider(w - 28, y);
+  }
+  if (best) occupied.push(box(best.x, best.y, 46, 46));
+  return best;
+}

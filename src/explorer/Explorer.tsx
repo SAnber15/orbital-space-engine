@@ -1,3 +1,5 @@
+import { LandmarkList, coordinates } from "./Landmarks";
+import type { Landmark } from "../engine/system";
 import { hasRings } from "../engine/features";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SpaceEngine } from "../engine/engine";
@@ -20,7 +22,7 @@ import { drawOpeningScene } from "./openingScene";
 import { Icon } from "../Icon";
 
 type Status = "loading" | "ready" | "simple" | "failed";
-type Dialog = "destinations" | "controls" | null;
+type Dialog = "landmarks" | "destinations" | "controls" | null;
 export function Explorer() {
   const [status, setStatus] = useState<Status>(() =>
     new URLSearchParams(location.search).get("view") === "simple"
@@ -29,9 +31,15 @@ export function Explorer() {
   );
   const [attempt, setAttempt] = useState(0);
   const [active, setActive] = useState<Target>(read);
-  const [travel, setTravel] = useState<{ target: Target } | null>(null);
+  const [travel, setTravel] = useState<{
+    target: Target;
+    site?: Landmark;
+  } | null>(null);
   const [mode, setMode] = useState<Mode>(active ? "orbit" : "look");
   const [view, setView] = useState<"wide" | "low" | "inspect">("wide");
+  const [selected, setSelected] = useState<string>();
+  const body = active ? bodies.get(active) : undefined;
+  const site = body?.landmarks?.find((s) => s.id === selected);
   const low = view !== "wide";
   const [notice, setNotice] = useState("");
   const [labels, setLabels] = useState(true);
@@ -60,6 +68,7 @@ export function Explorer() {
     ready = status === "ready" && !showingOpening;
   const commit = useCallback((id: Target) => {
     remember(id);
+    setSelected(engine.current?.nav.landmark);
     setActive(id);
     if (!modal.current?.open) canvas.current?.focus({ preventScroll: true });
     setTravel(null);
@@ -93,6 +102,13 @@ export function Explorer() {
     return () => window.clearTimeout(timer);
   }, [notice]);
   const close = useCallback(() => setDialog(null), []);
+  function visit(id: string, site: Landmark) {
+    if (engine.current?.visitLandmark(id, site.id)) {
+      close();
+      setHint(false);
+      setTravel({ target: id, site });
+    }
+  }
   const go = useCallback(
     (id: Target) => {
       close();
@@ -106,6 +122,7 @@ export function Explorer() {
       if (e.nav.active === id) {
         e.snap(id);
         setView("wide");
+        setSelected(undefined);
         setMode(id ? "orbit" : "look");
         return;
       }
@@ -140,6 +157,7 @@ export function Explorer() {
   }
   function switchView(next: Status) {
     setView("wide");
+    setSelected(undefined);
     setMode(active ? "orbit" : "look");
     close();
     setTravel(null);
@@ -166,6 +184,7 @@ export function Explorer() {
       const id = read();
       engine.current?.snap(id);
       setView("wide");
+      setSelected(undefined);
       setTravel(null);
       setActive(id);
       setMode(id ? "orbit" : "look");
@@ -202,6 +221,11 @@ export function Explorer() {
       go,
       inspect,
       fail,
+      onView: (view, selected, mode) => {
+        setView(view);
+        setSelected(selected);
+        setMode(mode);
+      },
       onReady: () => setStatus("ready"),
       onInteract: () => setHint(false),
     })
@@ -235,7 +259,7 @@ export function Explorer() {
   }, [status, reduced, showingOpening]);
   useEffect(() => {
     engine.current?.invalidate();
-  }, [ready, active, travel, dialog, labels, hidden, mode]);
+  }, [ready, active, travel, dialog, labels, hidden, mode, view, selected]);
   useEffect(() => {
     const d = modal.current!;
     if (dialog && !d.open) d.showModal();
@@ -300,6 +324,8 @@ export function Explorer() {
       ready={ready}
       go={go}
       distances={distances}
+      visit={ready ? visit : undefined}
+      selected={selected}
     />
   );
   const parentId = active ? bodies.get(active)?.parentId : undefined;
@@ -326,17 +352,42 @@ export function Explorer() {
         labels &&
         !travel &&
         !hidden &&
-        system.bodies.map((b) => (
+        [
+          ...system.bodies.map((b) => ({
+            key: b.id,
+            name: b.name,
+            moon: !!b.parentId,
+            site: undefined as Landmark | undefined,
+          })),
+          ...(body?.landmarks ?? []).map((site) => ({
+            key: "@" + site.id,
+            name: site.name,
+            moon: false,
+            site,
+          })),
+        ].map((item) => (
           <button
-            key={b.id}
+            key={item.key}
             hidden
-            className={b.parentId ? "target moon" : "target"}
-            data-body={b.id}
+            className={
+              item.site
+                ? "target landmark"
+                : item.moon
+                  ? "target moon"
+                  : "target"
+            }
+            data-body={item.site ? undefined : item.key}
+            data-landmark={item.site?.id}
+            aria-current={
+              item.site && selected === item.site.id ? "location" : undefined
+            }
             ref={(el) => {
-              if (el) markers.current.set(b.id, el);
-              else markers.current.delete(b.id);
+              if (el) markers.current.set(item.key, el);
+              else markers.current.delete(item.key);
             }}
-            onClick={() => go(b.id)}
+            onClick={() =>
+              item.site && active ? visit(active, item.site) : go(item.key)
+            }
           >
             <svg
               className="marker-icon"
@@ -344,13 +395,14 @@ export function Explorer() {
               aria-hidden="true"
             >
               <path pathLength="42" />
-              <circle fill="white" stroke="none" />
+              <circle fill="currentColor" stroke="none" />
             </svg>
+            {item.site && <i className="leader" aria-hidden="true" />}
             <span>
               <b className="marker-action">
-                {active === b.id ? "Recenter " : "Fly to "}
+                {active === item.key ? "Recenter " : "Fly to "}
               </b>
-              {b.name}
+              {item.name}
               <small />
             </span>
           </button>
@@ -470,7 +522,9 @@ export function Explorer() {
             <div className="transit">
               <div className="readout">
                 <small>In transit</small>
-                <h1 aria-live="polite">{nameOf(travel.target)}</h1>
+                <h1 aria-live="polite">
+                  {travel.site?.name ?? nameOf(travel.target)}
+                </h1>
                 <span ref={remaining} />
               </div>
               <div className="track">
@@ -487,23 +541,37 @@ export function Explorer() {
             <>
               <div className="readout">
                 <small>
-                  {view === "inspect"
-                    ? "Surface inspection"
-                    : active
-                      ? low
-                        ? hasRings(bodies.get(active)!)
-                          ? "Ring pass"
-                          : "Low orbit"
-                        : mode === "orbit"
-                          ? "In orbit"
-                          : "Free look"
-                      : "System view"}
+                  {site
+                    ? nameOf(active) + " · Landmark"
+                    : view === "inspect"
+                      ? "Surface inspection"
+                      : active
+                        ? low
+                          ? hasRings(bodies.get(active)!)
+                            ? "Ring pass"
+                            : "Low orbit"
+                          : mode === "orbit"
+                            ? "In orbit"
+                            : "Free look"
+                        : "System view"}
                 </small>
-                <h1 data-body={active ?? undefined} aria-live="polite">
-                  {nameOf(active)}
+                <h1
+                  data-body={site ? undefined : (active ?? undefined)}
+                  aria-live="polite"
+                >
+                  {site?.name ?? nameOf(active)}
                 </h1>
                 {parentId && <span>Moon of {nameOf(parentId)}</span>}
+                {site && <span>{coordinates(site)}</span>}
                 {active && <span ref={altitude} />}
+                {!!body?.landmarks?.length && (
+                  <button
+                    className="local-sites"
+                    onClick={() => setDialog("landmarks")}
+                  >
+                    Landmarks <Glyph name="up" />
+                  </button>
+                )}
               </div>
               {hint && !active && (
                 <div className="hint">
@@ -564,13 +632,19 @@ export function Explorer() {
         <section>
           <div className="heading">
             <h2 id="dialog-title">
-              {dialog === "destinations" ? "Destinations" : "Controls"}
+              {dialog === "landmarks"
+                ? nameOf(active) + " landmarks"
+                : dialog === "destinations"
+                  ? "Destinations"
+                  : "Controls"}
             </h2>
             <button aria-label="Close" onClick={close}>
               <Glyph name="close" />
             </button>
           </div>
-          {dialog === "destinations" ? (
+          {dialog === "landmarks" && body ? (
+            <LandmarkList body={body} visit={visit} selected={selected} />
+          ) : dialog === "destinations" ? (
             <div className="choices">{choices}</div>
           ) : (
             dialog === "controls" && (

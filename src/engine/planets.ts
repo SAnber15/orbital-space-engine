@@ -1,3 +1,4 @@
+import { landmarkNormal, landmarkRadii } from "./landmarks.js";
 import {
   BackSide,
   DataTexture,
@@ -57,6 +58,7 @@ export function createPlanet(
 ) {
   const p = resolvePlanet(body),
     profile = p.atmosphere;
+  const radii = landmarkRadii(body, maps.get(p.detail)!);
   let rotationTime = 0;
   const root = new Group(),
     axis = new Group();
@@ -150,6 +152,15 @@ export function createPlanet(
   return {
     root,
     belt,
+    landmark(id: string) {
+      const site = body.landmarks?.find((s) => s.id === id);
+      return site
+        ? {
+            normal: landmarkNormal(site, axis.quaternion, uniforms.spin.value),
+            radius: radii.get(id)!,
+          }
+        : undefined;
+    },
     highlight(enabled: boolean) {
       uniforms.highlight.value = enabled ? 1 : 0;
     },

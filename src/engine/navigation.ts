@@ -26,6 +26,7 @@ export type Mode = "look" | "orbit";
 type Trip = {
   low: boolean;
   inspecting: boolean;
+  landmark?: string;
   target: Target;
   source: Pose;
   aspect: number;
@@ -42,6 +43,7 @@ export class Navigation {
   reduced = false;
   low = false;
   inspecting = false;
+  landmark?: string;
   readonly homeBody: Body | undefined;
   private zoomTrack?: Pose;
   private passTime = 0;
@@ -127,10 +129,17 @@ export class Navigation {
     // Keep an active shot continuous. Refit its final pose on arrival.
     if (!this.trip) this.refit();
   }
-  private settle(id: Target, low: boolean, inspecting: boolean, pose: Pose) {
+  private settle(
+    id: Target,
+    low: boolean,
+    inspecting: boolean,
+    pose: Pose,
+    landmark?: string,
+  ) {
     this.zoomTrack = undefined;
     this.low = low && id !== null;
     this.inspecting = inspecting;
+    this.landmark = landmark;
     this.passTime = 0;
     this.driftWarmup = 0;
     this.pose = pose;
@@ -151,15 +160,17 @@ export class Navigation {
     inspecting: boolean,
     end: Pose,
     focus: Vector3,
+    landmark?: string,
   ) {
     if (this.reduced) {
-      this.settle(target, low, inspecting, end);
+      this.settle(target, low, inspecting, end, landmark);
       return true;
     }
     this.stopInput();
     this.trip = {
       low,
       inspecting,
+      landmark,
       target,
       source: this.pose,
       aspect: this.aspect,
@@ -184,7 +195,7 @@ export class Navigation {
     return this.depart(target, low, false, end, focus);
   }
   /** Inspect the outward world-space direction from a body center to a hit. */
-  inspect(id: string, direction: Vector3) {
+  inspect(id: string, direction: Vector3, landmark?: string) {
     const body = this.byId.get(id);
     const length = direction.length();
     if (this.trip || !body || !Number.isFinite(length) || length === 0)
@@ -201,7 +212,7 @@ export class Navigation {
       normal,
       body.radius,
     );
-    return this.depart(id, true, true, end, focus);
+    return this.depart(id, true, true, end, focus, landmark);
   }
   cancel() {
     const trip = this.trip;
@@ -213,7 +224,13 @@ export class Navigation {
   skip() {
     const trip = this.trip;
     if (!trip) return;
-    this.settle(trip.target, trip.low, trip.inspecting, trip.path.sample(1));
+    this.settle(
+      trip.target,
+      trip.low,
+      trip.inspecting,
+      trip.path.sample(1),
+      trip.landmark,
+    );
     if (trip.aspect !== this.aspect) this.refit();
   }
   setReduced(value: boolean) {

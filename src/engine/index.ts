@@ -9,6 +9,7 @@ export {
   validateSystem,
   clearance,
   type Body,
+  type Landmark,
   type Surface,
   type System,
   type Triple,

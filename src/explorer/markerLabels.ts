@@ -4,6 +4,7 @@ import type { Marker } from "../engine/engine";
 import { nameOf } from "./destinations";
 import {
   placeEdge,
+  placeCompact,
   placeLabel,
   placeObstructed,
   type Box,
@@ -138,7 +139,10 @@ function position(
       );
     }
   }
-  if (marker.obstruction) {
+  if (
+    marker.obstruction &&
+    !(label.dataset.landmark && !marker.obstruction.rim.length)
+  ) {
     const t = marker.obstruction.target;
     angle = Math.atan2(t.y - y, t.x - x);
   }
@@ -162,6 +166,7 @@ function position(
   });
   updateMarkerIcon(label, angle, now, reduced);
   label.hidden = false;
+  label.classList.remove("compact");
   label.classList.toggle("edge", kind === "edge");
   label.classList.toggle("obstructed", !!marker.obstruction);
   label.classList.toggle("west", pos.west);
@@ -171,8 +176,22 @@ function position(
   }
   label.style.left = x + "px";
   label.style.top = y + "px";
+  const site = label.dataset.landmark;
+  if (site) {
+    const line = label.querySelector<HTMLElement>(".leader")!;
+    const dx = marker.x - x,
+      dy = marker.y - y;
+    const length = kind === "normal" ? Math.hypot(dx, dy) : 0;
+    line.hidden = length < 11;
+    if (!line.hidden) {
+      line.style.width = length + "px";
+      line.style.transform = "rotate(" + Math.atan2(dy, dx) + "rad)";
+    }
+  }
   const behind = marker.obstruction
-    ? "Behind " + nameOf(marker.obstruction.id)
+    ? site
+      ? "Beyond the horizon of " + nameOf(marker.obstruction.id)
+      : "Behind " + nameOf(marker.obstruction.id)
     : "";
   if (label.title !== behind) label.title = behind;
   if (angle === undefined) {
@@ -183,7 +202,7 @@ function position(
     distance = km(marker.km);
   if (range.textContent !== distance) range.textContent = distance;
   const description =
-    "Distance to surface. " +
+    (site ? "Distance to landmark. " : "Distance to surface. ") +
     (behind || "Outside view") +
     ", " +
     direction(angle) +
@@ -240,9 +259,21 @@ export function drawLabels(
     if (pos) position(label, m, pos, "blocked", now, reduced, w, h);
     else pending.push([label, m]);
   }
+  // Preserve names for local landmarks first when the perimeter is crowded.
+  pending.sort(
+    ([a], [b]) => Number(!!b.dataset.landmark) - Number(!!a.dataset.landmark),
+  );
+  const compact: typeof pending = [];
   for (const [label, m] of pending) {
     const pos = placeEdge(m.x, m.y, w, h, occupied);
     if (pos) position(label, m, pos, "edge", now, reduced, w, h);
-    else label.hidden = true;
+    else compact.push([label, m]);
+  }
+  for (const [label, m] of compact) {
+    const pos = placeCompact(m.x, m.y, w, h, occupied);
+    if (pos) {
+      position(label, m, pos, "edge", now, reduced, w, h);
+      label.classList.add("compact");
+    } else label.hidden = true;
   }
 }

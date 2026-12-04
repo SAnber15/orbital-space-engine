@@ -30,6 +30,7 @@ export async function mountScene({
   inspect,
   fail,
   onReady,
+  onView,
   onInteract,
 }: {
   el: HTMLCanvasElement;
@@ -47,17 +48,33 @@ export async function mountScene({
   inspect: (x: number, y: number) => void;
   fail: (error: unknown) => void;
   onReady: () => void;
+  onView: (
+    view: "wide" | "low" | "inspect",
+    selected: string | undefined,
+    mode: "look" | "orbit",
+  ) => void;
   onInteract: () => void;
 }) {
+  let lastView = "";
   const draw = (f: Frame) => {
     refreshHighlight();
     const width = el.clientWidth,
       height = el.clientHeight;
     for (const [id, m] of f.markers) text(distances.current.get(id), km(m.km));
+    const nav = e.nav,
+      view = nav.inspecting ? "inspect" : nav.low ? "low" : "wide";
+    const key = [view, nav.landmark, nav.mode].join("/");
+    if (key !== lastView) {
+      lastView = key;
+      onView(view, nav.landmark, nav.mode);
+    }
+    const visible = new Map<string, import("../engine/engine").Marker>();
+    for (const [id, m] of f.landmarks) visible.set("@" + id, m);
+    for (const [id, m] of f.markers) visible.set(id, m);
     drawLabels(
       el.parentElement!,
       markers.current,
-      f.markers,
+      visible,
       width,
       height,
       e.nav.reduced,

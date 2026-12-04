@@ -792,3 +792,141 @@ dd {
   position: static;
   margin-top: 2px;
 }
+
+/* Gold identifies points on the current world. Keep names upright even
+   when the camera banks, and connect displaced pins to the exact ground. */
+.landmark,
+.landmark-list,
+.local-sites,
+.destination summary {
+  --gold: #ffda94;
+}
+.target.landmark {
+  color: var(--gold);
+}
+.target.landmark .marker-icon {
+  stroke: currentColor;
+  background: #17110a70;
+}
+.target.landmark span {
+  font-size: 13px;
+  white-space: nowrap;
+  font-weight: 550;
+}
+.target.landmark:is(:hover, :focus-visible, [aria-current]) .marker-icon {
+  box-shadow:
+    0 0 0 5px #ffca662b,
+    0 0 12px #ffbe5155;
+  color: #fff3c9;
+}
+.target.landmark:hover span {
+  color: #fff6d8;
+}
+.leader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 1px;
+  transform-origin: left;
+  background: linear-gradient(to right, transparent 8px, #ffda94bd 8px);
+}
+.leader::after,
+.landmark-list i {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.leader::after {
+  position: absolute;
+  right: -2px;
+  top: -2px;
+}
+.local-sites {
+  pointer-events: auto;
+  margin-top: 8px;
+  padding: 0 13px;
+  color: var(--gold);
+  font-size: 13px;
+  gap: 6px;
+}
+.local-sites svg,
+.destination summary svg {
+  width: 16px;
+  height: 16px;
+}
+.destination:has(details) {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.destination:has(details) .choice {
+  border-radius: 12px 12px 0 0;
+}
+.destination summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 15px;
+  cursor: pointer;
+  color: var(--gold);
+  font: 500 13px system-ui;
+}
+.destination summary::-webkit-details-marker {
+  display: none;
+}
+.destination details:not([open]) summary svg {
+  transform: rotate(180deg);
+}
+.destination summary:hover {
+  background: #ffffff0b;
+}
+.landmark-list {
+  display: grid;
+  gap: 5px;
+}
+.destination .landmark-list {
+  padding: 0 6px 6px;
+}
+.landmark-list > * {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 12px 17px;
+  border-radius: 12px;
+}
+.landmark-list i {
+  margin: 5px;
+  outline: 1px solid var(--gold);
+  outline-offset: 4px;
+}
+.landmark-list small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font: 12px system-ui;
+}
+.landmark-list svg {
+  margin-left: auto;
+  width: 17px;
+  height: 17px;
+}
+.landmark-list [aria-current] {
+  border-color: var(--gold);
+}
+.target.compact:not(:hover, :focus-visible) span {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.target.compact:is(:hover, :focus-visible) {
+  z-index: 3;
+}
+.target.compact:is(:hover, :focus-visible) span {
+  background: #050c16ef;
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #050c16ef;
+}

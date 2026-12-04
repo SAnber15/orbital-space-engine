@@ -31,6 +31,11 @@ export const system: System = {
       id: "ember",
       name: "Ember",
       features: { relief: 1.25 },
+      landmarks: [
+        { id: "atlas", name: "Atlas Crater", latitude: 8.66, longitude: 15.2 },
+        { id: "twins", name: "Twin Pits", latitude: -36, longitude: -46 },
+        { id: "umbra", name: "Umbra Basin", latitude: 17, longitude: -112 },
+      ],
       surface: "ember",
       center: [-8.6, 10.7, -65],
       radius: 3.39,
@@ -72,7 +77,7 @@ export const system: System = {
       features: {
         atmosphere: false,
         saturation: 0.58,
-        tint: [1.12, 0.94, 0.80],
+        tint: [1.12, 0.94, 0.8],
         relief: 1.8,
         longitude: 1.7,
         tilt: -0.58,

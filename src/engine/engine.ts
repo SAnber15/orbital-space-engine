@@ -1,7 +1,12 @@
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
 import { renderSettings, type TravelSettings } from "./settings.js";
-import { projectMarkers, type Obstruction, type ScreenBox } from "./markers.js";
+import {
+  projectMarkers,
+  projectLandmarks,
+  type Obstruction,
+  type ScreenBox,
+} from "./markers.js";
 import {
   NoToneMapping,
   PerspectiveCamera,
@@ -40,6 +45,7 @@ export type Marker = {
 };
 export type Frame = {
   markers: Map<string, Marker>;
+  landmarks: Map<string, Marker>;
   progress: number;
   remainingKm: number;
   altitudeKm: number;
@@ -61,6 +67,7 @@ export class SpaceEngine {
   private renderer: WebGLRenderer;
   private sky: ReturnType<typeof createSky>;
   private planets = new Map<Group, ReturnType<typeof createPlanet>>();
+  private byId = new Map<string, ReturnType<typeof createPlanet>>();
   private highlighted: Target = null;
   private belts = new Map<Group, Mesh>();
   private spheres = new SpherePool();
@@ -68,6 +75,7 @@ export class SpaceEngine {
   private sun: Vector3;
   private frame: Frame = {
     markers: new Map(),
+    landmarks: new Map(),
     progress: 1,
     remainingKm: 0,
     altitudeKm: 0,
@@ -147,6 +155,7 @@ export class SpaceEngine {
         root.position.set(...b.center);
         root.scale.setScalar(b.radius);
         this.planets.set(root, planet);
+        this.byId.set(b.id, planet);
         if (planet.belt) this.belts.set(root, planet.belt);
         this.scene.add(root);
         this.frame.markers.set(b.id, { x: 0, y: 0, visible: false, km: 0 });
@@ -227,6 +236,12 @@ export class SpaceEngine {
   }
   inspect(id: string, direction: Vector3) {
     if (!this.nav.inspect(id, direction)) return false;
+    return this.started(id);
+  }
+  visitLandmark(id: string, site: string) {
+    const planet = this.byId.get(id);
+    const hit = planet?.landmark(site);
+    if (!hit || !this.nav.inspect(id, hit.normal, site)) return false;
     return this.started(id);
   }
   private started(target: Target) {
@@ -320,6 +335,23 @@ export class SpaceEngine {
       this.width,
       this.height,
     );
+    this.frame.landmarks.clear();
+    const body = this.nav.body;
+    if (!this.nav.trip && body?.landmarks?.length) {
+      const planet = this.byId.get(body.id)!;
+      const root = planet.root;
+      const sites = new Map(
+        body.landmarks.map((s) => [s.id, planet.landmark(s.id)!]),
+      );
+      projectLandmarks(
+        this.camera,
+        root,
+        sites,
+        this.frame.landmarks,
+        this.width,
+        this.height,
+      );
+    }
     const target = this.nav.trip?.target;
     this.frame.progress = this.nav.progress;
     this.frame.remainingKm = target
@@ -455,6 +487,7 @@ export class SpaceEngine {
     this.pause();
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     for (const planet of this.planets.values()) planet.dispose();
+    this.byId.clear();
     this.spheres.dispose();
     this.grain.dispose();
     this.sky.dispose();

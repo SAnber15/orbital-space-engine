@@ -639,3 +639,60 @@ test("crowded touch labels clear the foreground and still fly to a hidden world"
     await p.close();
   }
 });
+
+test("the destination index flies directly to a landmark and arrows stay local to its planet", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await ready(p);
+  const sites = p.locator("button[data-landmark]:visible");
+  await expect(sites).toHaveCount(0);
+  await btn(p, "Destinations").click();
+  await p.locator("dialog summary").press("Enter");
+  await p.getByRole("button", { name: /^Umbra Basin/ }).press("Enter");
+  await at(p, "ember");
+  await expect(p.locator("h1")).toHaveText("Umbra Basin");
+  await expect(sites).toHaveCount(3);
+  await btn(p, "Wide orbit").click();
+  const far = p.locator('[data-landmark="umbra"]');
+  await expect(far).toHaveClass(/obstructed/);
+  await expect(far).toHaveAccessibleDescription(/Beyond the horizon of Ember/);
+  await far.click();
+  await expect(far).toHaveAttribute("aria-current", "location");
+  await expect(far).not.toHaveClass(/obstructed/);
+  await p.keyboard.press("l");
+  await expect(sites).toHaveCount(0);
+  await p.keyboard.press("l");
+  await expect(sites).toHaveCount(3);
+  await visit(p, "Lyra");
+  await at(p, "lyra");
+  await expect(sites).toHaveCount(0);
+});
+
+test("a narrow angled pass and close inspection keep each landmark reachable by touch", async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(p, "/#/world/ember");
+    await btn(p, "Low orbit").tap();
+    const sites = p.locator("button[data-landmark]:visible");
+    await expect(sites).toHaveCount(3);
+    await expect(p.locator('[data-landmark="atlas"]')).not.toHaveClass(
+      /obstructed|edge/,
+    );
+    await btn(p, "Landmarks").tap();
+    await p.getByRole("button", { name: /^Atlas Crater/ }).tap();
+    await expect(p.locator("h1")).toHaveText("Atlas Crater");
+    await expect(sites).toHaveCount(3);
+    await p.locator('[data-landmark="twins"]').tap();
+    await expect(p.locator("h1")).toHaveText("Twin Pits");
+  } finally {
+    await p.close();
+  }
+});

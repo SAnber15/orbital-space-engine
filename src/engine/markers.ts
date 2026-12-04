@@ -203,39 +203,106 @@ export function projectMarkers(
     );
     if (!blocker) continue;
     marker.obstruction = obstruction(blocker);
-    const { rim } = marker.obstruction;
-    marker.visible = false;
-    // A simple host can use this default. The explorer also accounts for
-    // text width, controls and other labels when choosing a point on the rim.
-    let best = Infinity;
-    marker.x = target.x;
-    marker.y = target.y;
-    for (const point of rim) {
-      const x = point.x + gap * point.nx,
-        y = point.y + gap * point.ny;
-      const cost = (x - target.x) ** 2 + (y - target.y) ** 2;
-      if (cost + 1e-6 >= best) continue;
-      best = cost;
-      marker.x = x;
-      marker.y = y;
+
+    pinToRim(marker, marker.obstruction, width, height);
+  }
+}
+
+function pinToRim(
+  marker: Marker,
+  obstruction: Obstruction,
+  width: number,
+  height: number,
+) {
+  const { target, rim } = obstruction;
+  marker.obstruction = obstruction;
+  marker.visible = false;
+  // A simple host can use this default. The explorer also accounts for
+  // text width, controls and other labels when choosing a point on the rim.
+  let best = Infinity;
+  marker.x = target.x;
+  marker.y = target.y;
+  for (const point of rim) {
+    const x = point.x + gap * point.nx,
+      y = point.y + gap * point.ny;
+    const cost = (x - target.x) ** 2 + (y - target.y) ** 2;
+    if (cost + 1e-6 >= best) continue;
+    best = cost;
+    marker.x = x;
+    marker.y = y;
+  }
+  if (!rim.length) {
+    const sides = [target.y, width - target.x, height - target.y, target.x];
+    switch (sides.indexOf(Math.min(...sides))) {
+      case 0:
+        marker.y = 0;
+        break;
+      case 1:
+        marker.x = width;
+        break;
+      case 2:
+        marker.y = height;
+        break;
+      case 3:
+        marker.x = 0;
+        break;
     }
-    if (!rim.length) {
-      const sides = [target.y, width - target.x, height - target.y, target.x];
-      switch (sides.indexOf(Math.min(...sides))) {
-        case 0:
-          marker.y = 0;
-          break;
-        case 1:
-          marker.x = width;
-          break;
-        case 2:
-          marker.y = height;
-          break;
-        case 3:
-          marker.x = 0;
-          break;
-      }
+  }
+  marker.bearing = Math.atan2(target.y - marker.y, target.x - marker.x);
+}
+
+// A site is a point on the rotating surface. The tangent plane at that
+// point separates visible ground from the far side, even at grazing angles.
+export function projectLandmarks(
+  camera: PerspectiveCamera,
+  root: Group,
+  sites: Map<string, { normal: Vector3; radius: number }>,
+  markers: Map<string, Marker>,
+  width: number,
+  height: number,
+) {
+  const focal = (height * camera.projectionMatrix.elements[5]) / 2;
+  const body = globe(root, camera);
+  const eye = camera.position.clone().sub(root.position);
+  const center = project(body.n, width, height, focal);
+  let rim: LimbPoint[] | undefined;
+  for (const [id, { normal, radius }] of sites) {
+    const point = normal.clone().multiplyScalar(radius).sub(eye);
+    const km = point.length() * 1000;
+    point.transformDirection(camera.matrixWorldInverse);
+    point.set(point.x, -point.y, -point.z);
+    const target = project(point, width, height, focal);
+    const marker: Marker = { ...target, km };
+    if (normal.dot(eye) <= root.scale.x) {
+      rim ??= visibleRim(body, width, height, focal);
+      pinToRim(
+        marker,
+        {
+          id: root.name,
+          center: center.visible ? center : undefined,
+          target,
+          rim,
+        },
+        width,
+        height,
+      );
     }
-    marker.bearing = Math.atan2(target.y - marker.y, target.x - marker.x);
+    // With no visible horizon, point along the shortest surface route
+    // from the ground below the eye. Projecting the hidden point itself
+    // would put a far-side site near the middle of a close-up.
+    if (marker.obstruction && !rim?.length) {
+      const tangent = normal
+        .clone()
+        .projectOnPlane(eye)
+        .transformDirection(camera.matrixWorldInverse);
+      const edge = project(
+        new Vector3(tangent.x, -tangent.y, 0),
+        width,
+        height,
+        focal,
+      );
+      Object.assign(marker, edge);
+    }
+    markers.set(id, marker);
   }
 }

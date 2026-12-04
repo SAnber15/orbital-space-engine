@@ -3,7 +3,15 @@ import { hasRings, validateFeatures, type PlanetFeatures } from "./features.js";
 // frame. Distances are compressed for the fictional system, never per shot.
 export type Triple = [number, number, number];
 export type Surface = "ocean" | "ringed" | "ember" | "ice";
+/** Degrees in the rotating terrain map. Longitude zero is the map seam. */
+export type Landmark = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+};
 export type Body = {
+  landmarks?: Landmark[];
   id: string;
   name: string;
   // Optional metadata for a moon. Coordinates remain absolute, like its parent.
@@ -53,6 +61,20 @@ export function validateSystem(s: System) {
       b.radius <= 0
     )
       throw Error("Invalid body " + b.id);
+    const sites = new Set<string>();
+    for (const site of b.landmarks ?? []) {
+      if (
+        !/^[a-z][a-z0-9-]*$/.test(site.id) ||
+        sites.has(site.id) ||
+        !site.name.trim() ||
+        !Number.isFinite(site.latitude) ||
+        Math.abs(site.latitude) > 90 ||
+        !Number.isFinite(site.longitude) ||
+        Math.abs(site.longitude) > 180
+      )
+        throw Error("Invalid landmark " + b.id + "/" + site.id);
+      sites.add(site.id);
+    }
     validateFeatures(b);
     ids.add(b.id);
     if (distance(s.home, b.center) <= clearance(b))
