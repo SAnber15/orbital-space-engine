@@ -27,12 +27,12 @@ export function Controls({
         <dd>D</dd>
         <dt>Orbit / free look</dt>
         <dd>O</dd>
-        <dt>Gold markers</dt>
+        <dt>Gold pins and arrows</dt>
         <dd>Local landmarks</dd>
-        <dt>Solid arrow</dt>
+        <dt>White outline</dt>
         <dd>Label outside view</dd>
-        <dt>Dashed arrow</dt>
-        <dd>Behind a globe or horizon</dd>
+        <dt>Dashed white arrow</dt>
+        <dd>Behind a nearer world</dd>
         <dt>Object labels</dt>
         <dd>L</dd>
         <dt>Cancel / skip flight</dt>

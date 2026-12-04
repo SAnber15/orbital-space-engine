@@ -31,6 +31,8 @@ function draw(svg: SVGSVGElement, radius: number, t: number) {
     C ${notch} ${k} ${wing - k} ${height} ${wing} ${height}
     C ${wing + k} ${height} ${tip} ${k} ${tip} 0 Z`,
   );
+  // Only landmark paths have a fill. Let it grow with the existing morph.
+  outline.setAttribute("fill-opacity", String(t));
   outline.setAttribute("stroke-width", String(mix(1, 1.3)));
   outline.setAttribute("stroke-opacity", String(mix(0.72, 1)));
   dot.setAttribute("cx", String(-3.2 * t));

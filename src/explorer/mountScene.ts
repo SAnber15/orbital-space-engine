@@ -5,7 +5,7 @@ import type { SpaceEngine, Frame, Marker } from "../engine/engine";
 import type { Target } from "../engine/navigation";
 import { drawLabels, km } from "./markerLabels";
 import { bindHighlight } from "./highlight";
-import { bindInput, wheelStep } from "../engine/input";
+import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
 
@@ -108,23 +108,6 @@ export async function mountScene({
   );
   resize.observe(el);
 
-  // A pin often sits directly under the pointer during descent. Continue
-  // the same wheel gesture over labels while leaving scrolling menus alone.
-  el.parentElement!.addEventListener(
-    "wheel",
-    (event) => {
-      if (
-        !(event.target instanceof Element) ||
-        !event.target.closest(".target")
-      )
-        return;
-      event.preventDefault();
-      e.nav.zoom(wheelStep(event, el.clientHeight));
-      e.invalidate();
-      onInteract();
-    },
-    { passive: false, signal: abort.signal },
-  );
   const unbind = bindInput(
     el,
     e.nav,

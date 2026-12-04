@@ -745,3 +745,91 @@ test("wheel zoom crosses orbit states in place and returns without a flight", as
   await expect(p.locator("h1")).toHaveText("Ember");
   await expect(btn(p, "Low orbit")).toBeVisible();
 });
+
+test("matching orbit controls route trackpad gestures to the camera and leave menu scrolling alone", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await ready(p, "/#/world/ember");
+  const low = btn(p, "Low orbit"),
+    look = btn(p, "Look around");
+  for (const width of [1280, 390]) {
+    await p.setViewportSize({ width, height: 800 });
+    const a = await low.boundingBox(),
+      b = await look.boundingBox();
+    expect(a!.width).toBe(b!.width);
+    expect(a!.height).toBe(b!.height);
+    expect(a!.height).toBeGreaterThanOrEqual(44);
+  }
+  const altitude = p.getByText(/km altitude/);
+  const before = await altitude.innerText();
+  const pinch = async (ctrlKey: boolean) =>
+    low.evaluate(
+      (button, ctrlKey) =>
+        button.dispatchEvent(
+          new WheelEvent("wheel", {
+            bubbles: true,
+            cancelable: true,
+            ctrlKey,
+            deltaY: -22,
+          }),
+        ),
+      ctrlKey,
+    );
+  expect(await pinch(true)).toBe(false);
+  await expect(altitude).not.toHaveText(before);
+  const next = await altitude.innerText();
+  await look.evaluate((button) => {
+    for (const [type, scale] of [
+      ["gesturestart", 1],
+      ["gesturechange", 1.24],
+      ["gestureend", 1.24],
+    ] as const) {
+      const ev = Object.assign(
+        new Event(type, { bubbles: true, cancelable: true }),
+        { scale },
+      );
+      if (button.dispatchEvent(ev)) throw Error("Unclaimed gesture");
+    }
+  });
+  await expect(altitude).not.toHaveText(next);
+  expect(await p.evaluate(() => visualViewport?.scale)).toBe(1);
+  await btn(p, "Destinations").click();
+  expect(
+    await p
+      .locator("dialog")
+      .evaluate((d) =>
+        [false, true].map((ctrlKey) =>
+          d.dispatchEvent(
+            new WheelEvent("wheel", {
+              bubbles: true,
+              cancelable: true,
+              ctrlKey,
+              deltaY: 25,
+            }),
+          ),
+        ),
+      ),
+  ).toEqual([true, false]);
+});
+
+test("landmark arrows fill with gold while planet pointers retain their outline", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await ready(p, "/#/world/ember");
+  const far = p.locator('[data-landmark="umbra"] path');
+  await expect(far).toHaveCSS("fill", "rgb(255, 218, 148)");
+  await expect(far).toHaveCSS("fill-opacity", "1");
+  await expect(far).toHaveCSS("stroke-dasharray", "none");
+  await expect(p.locator('[data-landmark="atlas"] path')).toHaveCSS(
+    "fill-opacity",
+    "0",
+  );
+  await expect(p.locator(".target.edge:not(.landmark) path").first()).toHaveCSS(
+    "fill",
+    "none",
+  );
+  await p.getByRole("button", { name: "Low orbit", exact: true }).click();
+  await expect(far).toHaveCSS("fill-opacity", "1");
+});

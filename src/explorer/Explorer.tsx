@@ -1,3 +1,4 @@
+import { bindZoomGestures } from "./zoomGestures";
 import { LandmarkList, coordinates } from "./Landmarks";
 import type { Landmark } from "../engine/system";
 import { hasRings } from "../engine/features";
@@ -313,11 +314,13 @@ export function Explorer() {
     toggleMode,
     inspect,
   ]);
-  const zoom = (v: number) => {
+  const root = useRef<HTMLElement>(null);
+  const zoom = useCallback((v: number) => {
     engine.current?.nav.zoom(v);
     engine.current?.invalidate();
     setHint(false);
-  };
+  }, []);
+  useEffect(() => bindZoomGestures(root.current!, zoom), [zoom]);
   const choices = (
     <DestinationList
       active={active}
@@ -331,6 +334,7 @@ export function Explorer() {
   const parentId = active ? bodies.get(active)?.parentId : undefined;
   return (
     <main
+      ref={root}
       className={"explorer" + (hidden ? " quiet" : "")}
       data-reduced={reduced || undefined}
       data-state={showingOpening ? "opening" : status}
