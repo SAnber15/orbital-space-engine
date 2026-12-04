@@ -1,4 +1,5 @@
 import {
+  MathUtils,
   Vector2,
   Vector3,
   type Group,
@@ -40,7 +41,7 @@ function closestRay(center: Vector3, sx: number, sy: number) {
 }
 
 // Clockwise from screen right. Work before perspective division so a body
-// behind the viewer never acquires a mirrored arrow. Choose right at antipodes.
+// behind the viewer never acquires a mirrored bearing. Choose right at antipodes.
 function bearing(local: Vector3) {
   if (Math.hypot(local.x, local.y) < local.length() * 1e-8) return 0;
   return Math.atan2(-local.y, local.x);
@@ -71,9 +72,9 @@ function visibleRing(
     ndc.set(point.x, point.y);
     ray.setFromCamera(ndc, camera);
     if ((nearestSurface(ray.ray, roots)?.distance ?? Infinity) > distance)
-      return ndc;
+      return true;
   }
-  return null;
+  return false;
 }
 
 export function projectMarkers(
@@ -98,14 +99,12 @@ export function projectMarkers(
     const ndc = closestRay(local, sx, sy);
     ray.setFromCamera(ndc, camera);
     const outside = ray.ray.distanceSqToPoint(root.position) > radius * radius;
+    const belt = belts?.get(root);
     if (outside) {
-      const belt = belts?.get(root);
-      const ring = belt && visibleRing(belt, camera, roots, ray);
-      if (!ring) {
+      // The first visible ring sample can jump between opposite arcs. Use
+      // it only for visibility and keep the label tied to the globe.
+      if (!belt || !visibleRing(belt, camera, roots, ray))
         marker.bearing = bearing(local);
-        continue;
-      }
-      ndc.copy(ring);
     } else if (nearestSurface(ray.ray, roots)?.id !== root.name) {
       // A nearer globe can cover the center but leave a visible crescent.
       // If the whole target is occulted, turning cannot reveal it.
@@ -136,6 +135,23 @@ export function projectMarkers(
     marker.y = near
       ? Math.max(105, Math.min(height * 0.72, y))
       : Math.max(42, Math.min(height - 72, above > 96 ? above : y));
-    marker.visible = true;
+    if (marker.bearing === undefined) {
+      marker.visible = true;
+      continue;
+    }
+
+    // Just beyond the limb, keep the same projected label height on a side
+    // edge. Farther away, ease toward the true bearing, even behind the eye.
+    const dx = Math.cos(marker.bearing),
+      dy = Math.sin(marker.bearing);
+    const reach = Math.min(width / Math.abs(dx), height / Math.abs(dy)) / 2;
+    const gap =
+      local.angleTo(new Vector3(ndc.x * sx, ndc.y * sy, -1)) -
+      Math.asin(Math.min(1, (radius * (belt ? 1.79 : 1)) / distance));
+    const blend = MathUtils.smoothstep(gap, 0, Math.PI / 6);
+    const edgeX = Math.abs(ndc.x) >= 1 ? x : marker.x;
+    const edgeY = Math.abs(ndc.y) >= 1 ? y : marker.y;
+    marker.x = MathUtils.lerp(edgeX, width / 2 + dx * reach, blend);
+    marker.y = MathUtils.lerp(edgeY, height / 2 + dy * reach, blend);
   }
 }

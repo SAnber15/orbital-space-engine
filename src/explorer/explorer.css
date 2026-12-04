@@ -236,6 +236,8 @@ h1 {
 }
 .target {
   position: absolute;
+  /* Labels reserve space around controls and sit above the footer shade. */
+  z-index: 1;
   transform: translate(-50%, -50%);
   width: 46px;
   height: 46px;
@@ -740,58 +742,25 @@ dd {
   pointer-events: none;
 }
 
-.target .bearing,
-.target small,
-.target.edge i {
+/* Keep the dot and name on their original baseline as the range appears. */
+.target small {
   display: none;
-}
-.target.edge {
-  width: 112px;
-  height: 46px;
-  padding: 0 8px;
-  justify-content: space-between;
-  gap: 5px;
-  border-radius: 12px;
-  background: linear-gradient(110deg, #0b111baf, #070d16a8);
-  border: 1px solid #c7e4ff26;
-  color: #e6f3ff;
-  filter: none;
-}
-.target.edge:not(.west) {
-  flex-direction: row-reverse;
-}
-.target.edge .bearing {
-  display: block;
-  width: 19px;
-  height: 19px;
-  transform: rotate(var(--bearing));
-  fill: none;
-  stroke: #b9def6;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.target.edge span {
-  position: static;
-  flex: 1;
-  padding: 0;
-  text-align: left;
-  font-size: 13px;
-  line-height: 1.3;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.target.edge:not(.west) span {
-  text-align: right;
 }
 .target.edge small {
   display: block;
+  position: absolute;
+  top: calc(50% + 10px);
+  left: 3px;
+  white-space: nowrap;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  color: #c2d1df;
+  color: #d2dfeb;
   font-weight: 400;
+}
+.target.edge.west small {
+  left: auto;
+  right: 3px;
 }
 .readout h1[data-body] {
   pointer-events: auto;
@@ -802,8 +771,4 @@ dd {
   text-shadow:
     0 1px 4px black,
     0 0 12px #6fcaff;
-}
-.target.edge.lit {
-  background: #152838ec;
-  border-color: #a4e3ff99;
 }

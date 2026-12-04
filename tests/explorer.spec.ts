@@ -399,7 +399,7 @@ test("Home can pull back, orbit and reset while free look keeps orbital distance
   await expect(altitude).not.toHaveText(wide);
 });
 
-test("edge bearings show range, become ordinary labels in view and share navigation", async ({
+test("one label stays at the edge with range and returns to its world", async ({
   page: p,
 }) => {
   await p.emulateMedia({ reducedMotion: "reduce" });
@@ -410,10 +410,33 @@ test("edge bearings show range, become ordinary labels in view and share navigat
   await expect(lyra.locator("small")).toHaveText(/km$/);
   await expect(lyra).toHaveAccessibleName(/^Fly to Lyra [\d,]+ km$/);
   await expect(lyra).toHaveAccessibleDescription(/Outside view, left/);
+  const dot = await lyra.locator("i").elementHandle();
+  await expect(lyra.locator("i")).toBeVisible();
+  await expect(lyra.locator("svg")).toHaveCount(0);
+  await expect(lyra).toHaveCSS("background-image", "none");
+  const appearance = () =>
+    lyra.evaluate((button) => {
+      const icon = getComputedStyle(button.querySelector("i")!);
+      const name = getComputedStyle(button.querySelector("span")!);
+      return [icon.width, icon.height, icon.border, name.font, name.color];
+    });
+  const pinned = await appearance();
+  const range = await lyra.locator("small").boundingBox();
+  const icon = await lyra.locator("i").boundingBox();
+  expect(range!.y).toBeGreaterThan(icon!.y + icon!.height);
   for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+ArrowLeft");
   await expect(lyra).toBeVisible();
   await expect(lyra).not.toHaveClass(/edge/);
   await expect(lyra.locator("small")).toBeHidden();
+  expect(await appearance()).toEqual(pinned);
+  expect(
+    await lyra.evaluate(
+      (button, original) => button.querySelector("i") === original,
+      dot,
+    ),
+  ).toBe(true);
+  await expect(lyra).toHaveAccessibleName("Fly to Lyra");
+  await dot.dispose();
   await btn(p, "Home").click();
   await expect(lyra).toHaveClass(/edge/);
   await p.keyboard.press("l");

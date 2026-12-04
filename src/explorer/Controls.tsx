@@ -18,7 +18,7 @@ export function Controls({
         <dt>Zoom</dt>
         <dd>Scroll / pinch / ±</dd>
         <dt>Travel</dt>
-        <dd>Select a body, name or arrow</dd>
+        <dd>Select a body or its label</dd>
         <dt>Inspect surface</dt>
         <dd>Double-click / double-tap</dd>
         <dt>Inspect center</dt>
@@ -27,7 +27,7 @@ export function Controls({
         <dd>D</dd>
         <dt>Orbit / free look</dt>
         <dd>O</dd>
-        <dt>Labels and edge arrows</dt>
+        <dt>Object labels</dt>
         <dd>L</dd>
         <dt>Cancel / skip flight</dt>
         <dd>Esc / S</dd>

@@ -1,8 +1,8 @@
-// All dimensions are CSS pixels. The clickable edge buttons have a fixed
-// footprint so distance changes cannot shuffle neighboring destinations.
+// Reserve room for the same dot and name on and off screen. At the edge,
+// include the distance line so changing digits never shuffle the neighbors.
 export type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
-export const edgeWidth = 112,
-  edgeHeight = 46;
+const edgeWidth = 128,
+  edgeHeight = 50;
 const box = (x: number, y: number, w: number, h: number): Box => ({
   left: x - w / 2,
   right: x + w / 2,
@@ -42,32 +42,35 @@ export function placeLabel(
 }
 
 export function placeEdge(
-  angle: number,
+  targetX: number,
+  targetY: number,
   w: number,
   h: number,
   occupied: Box[],
 ) {
-  const dx = Math.cos(angle),
-    dy = Math.sin(angle);
-  const left = edgeWidth / 2 + 10,
+  // Coordinates refer to the dot, just as they do for an in-view label.
+  // The text extends inward and the distance sits below the name.
+  const left = 32,
     right = w - left,
-    top = edgeHeight / 2 + 10,
-    bottom = h - top;
-  const t = Math.min(
-    (w / 2 - left) / Math.abs(dx),
-    (h / 2 - top) / Math.abs(dy),
-  );
-  const targetX = w / 2 + dx * t,
-    targetY = h / 2 + dy * t;
-  // Keep the arrow on the nearest free stretch of the perimeter. Include
-  // exact neighboring edges so clustered targets stack without jitter.
-  const xs = [left, right, clamp(targetX, left, right)],
-    ys = [top, bottom, clamp(targetY, top, bottom)];
+    top = 33,
+    bottom = h - 37;
+  const offset = edgeWidth / 2 - 23;
+  const xs = [left, right, clamp(targetX, left, right)];
+  const ys = [top, bottom, clamp(targetY, top, bottom)];
   for (const b of occupied) {
-    xs.push(b.left - edgeWidth / 2 - 5, b.right + edgeWidth / 2 + 5);
-    ys.push(b.top - edgeHeight / 2 - 5, b.bottom + edgeHeight / 2 + 5);
+    for (const side of [-1, 1]) {
+      xs.push(
+        b.left - edgeWidth / 2 - 5 + side * offset,
+        b.right + edgeWidth / 2 + 5 + side * offset,
+      );
+    }
+    ys.push(b.top - 32, b.bottom + 28);
   }
-  let best: { x: number; y: number; bounds: Box } | null = null,
+  // Without a separate arrow, the edge itself communicates direction.
+  // Favor stacking on that side when several worlds share a bearing.
+  const sides = [targetX, w - targetX, targetY, h - targetY];
+  const preferred = sides.indexOf(Math.min(...sides));
+  let best: { x: number; y: number; west: boolean; bounds: Box } | null = null,
     score = Infinity;
   for (const [x, y] of [
     ...xs.flatMap((x) => [
@@ -80,11 +83,26 @@ export function placeEdge(
     ]),
   ]) {
     if (x < left || x > right || y < top || y > bottom) continue;
-    const cost = (x - targetX) ** 2 + (y - targetY) ** 2;
+    const onSide = [x === left, x === right, y === top, y === bottom][
+      preferred
+    ];
+    const cost =
+      (x - targetX) ** 2 + (y - targetY) ** 2 + (onSide ? 0 : edgeWidth ** 2);
     if (cost >= score) continue;
-    const bounds = box(x, y, edgeWidth, edgeHeight);
-    if (occupied.some((b) => overlaps(bounds, b))) continue;
-    best = { x, y, bounds };
+    const west = x > w * 0.7 || x + edgeWidth - 23 > w - 8;
+    const bounds = box(
+      x + (west ? -offset : offset),
+      y + 2,
+      edgeWidth,
+      edgeHeight,
+    );
+    if (
+      bounds.left < 0 ||
+      bounds.right > w ||
+      occupied.some((b) => overlaps(bounds, b))
+    )
+      continue;
+    best = { x, y, west, bounds };
     score = cost;
   }
   if (best) occupied.push(best.bounds);

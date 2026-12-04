@@ -26,6 +26,7 @@ import { RenderScale } from "./resolution.js";
 import { solarRadius } from "./skyShaders.js";
 
 export type Marker = {
+  /** Preferred label position in CSS pixels, including the edge when outside. */
   x: number;
   y: number;
   visible: boolean;

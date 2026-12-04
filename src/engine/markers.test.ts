@@ -68,3 +68,17 @@ it("does not point through an occluding planet or ignore a visible ring", () => 
   belt.geometry.dispose();
   belt.material.dispose();
 });
+
+it("keeps a side label level as the last sliver leaves and tracks the bearing behind the eye", () => {
+  // At a 90 degree field of view the right plane is x = -z.
+  const tangent = 10 + Math.SQRT2;
+  const inside = project([globe("a", tangent - 0.001, 1, -10)]).get("a")!;
+  const outside = project([globe("a", tangent + 0.001, 1, -10)]).get("a")!;
+  expect(inside.visible).toBe(true);
+  expect(outside.bearing).toBeDefined();
+  expect(outside.x).toBeCloseTo(500);
+  expect(Math.abs(outside.y - inside.y)).toBeLessThan(1);
+  const behind = project([globe("a", -1, 0, 10)]).get("a")!;
+  expect(behind.x).toBeCloseTo(0);
+  expect(behind.y).toBeCloseTo(250);
+});

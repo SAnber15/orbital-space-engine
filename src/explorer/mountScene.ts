@@ -75,42 +75,51 @@ export async function mountScene({
         if (rect.width) occupied.push(rect);
       }
     }
-    // Give visible objects their labels first. Then fit arrows into the
-    // remaining perimeter, keeping the controls and gesture area clear.
-    for (const [id, m] of f.markers) {
-      text(distances.current.get(id), km(m.km));
-      const label = markers.current.get(id);
-      if (!label || m.bearing !== undefined) continue;
-      const pos =
-        m.visible &&
-        id !== engine.current?.nav.active &&
-        placeLabel(m.x, m.y, width, height, occupied);
-      label.hidden = !pos;
-      label.classList.remove("edge");
-      label.removeAttribute("aria-description");
-      if (pos) {
+    // Place in-view names first. Keep each button mounted across the
+    // boundary so its icon, focus and click target travel together.
+    for (const [id, m] of f.markers) text(distances.current.get(id), km(m.km));
+    for (const edge of [false, true]) {
+      for (const [id, m] of f.markers) {
+        const label = markers.current.get(id);
+        if (!label || (m.bearing !== undefined) !== edge) continue;
+        const pos = edge
+          ? placeEdge(m.x, m.y, width, height, occupied)
+          : m.visible &&
+            id !== engine.current?.nav.active &&
+            placeLabel(m.x, m.y, width, height, occupied);
+        if (!pos) {
+          label.hidden = true;
+          continue;
+        }
+        // Only ease the handoff. A permanent CSS position transition
+        // would leave the marker trailing its planet throughout a drag.
+        if (
+          !label.hidden &&
+          label.classList.contains("edge") !== edge &&
+          !e.nav.reduced
+        ) {
+          const dx = parseFloat(label.style.left) - pos.x;
+          const dy = parseFloat(label.style.top) - pos.y;
+          label.animate(
+            [{ translate: dx + "px " + dy + "px" }, { translate: "0 0" }],
+            { duration: 160, easing: "ease-out" },
+          );
+        }
+        label.hidden = false;
+        label.classList.toggle("edge", edge);
+        label.classList.toggle("west", pos.west);
         label.style.left = pos.x + "px";
         label.style.top = pos.y + "px";
-        label.classList.toggle("west", pos.west);
+        if (m.bearing === undefined) {
+          label.removeAttribute("aria-description");
+          continue;
+        }
+        text(label.querySelector("small"), km(m.km));
+        const description =
+          "Distance to surface. Outside view, " + direction(m.bearing) + ".";
+        if (label.getAttribute("aria-description") !== description)
+          label.setAttribute("aria-description", description);
       }
-    }
-    for (const [id, m] of f.markers) {
-      const label = markers.current.get(id);
-      if (!label || m.bearing === undefined) continue;
-      const pos = placeEdge(m.bearing, width, height, occupied);
-      label.hidden = !pos;
-      if (!pos) continue;
-      label.classList.add("edge");
-      label.classList.toggle("west", Math.cos(m.bearing) < 0);
-      label.style.left = pos.x + "px";
-      label.style.top = pos.y + "px";
-      label.style.setProperty("--bearing", m.bearing + "rad");
-      const distance = km(m.km);
-      text(label.querySelector("small"), distance);
-      const description =
-        "Distance to surface. Outside view, " + direction(m.bearing) + ".";
-      if (label.getAttribute("aria-description") !== description)
-        label.setAttribute("aria-description", description);
     }
     text(altitude.current, km(f.altitudeKm) + " altitude");
     text(
