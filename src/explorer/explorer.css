@@ -930,3 +930,11 @@ dd {
   border-radius: 6px;
   box-shadow: 0 6px 0 #050c16ef;
 }
+
+.site-name {
+  display: block;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: inherit;
+}

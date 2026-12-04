@@ -1,6 +1,15 @@
 import { inputSettings as input } from "./settings.js";
 import type { Navigation } from "./navigation.js";
 
+export function wheelStep(e: WheelEvent, height: number) {
+  const amount =
+    e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
+  return Math.max(
+    -0.45,
+    Math.min(0.45, amount * (e.ctrlKey ? 0.012 : 0.00125)),
+  );
+}
+
 // Native pointer capture makes the same drag work on mouse, pen and touch.
 // A release is a pick only when the entire gesture stayed within tap slop.
 export function bindInput(
@@ -114,12 +123,7 @@ export function bindInput(
       e.preventDefault();
       clear();
       if (nav.trip) return;
-      const amount =
-        e.deltaY *
-        (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1);
-      nav.zoom(
-        Math.max(-0.45, Math.min(0.45, amount * (e.ctrlKey ? 0.012 : 0.00125))),
-      );
+      nav.zoom(wheelStep(e, canvas.clientHeight));
       interact();
     },
     { passive: false, signal },

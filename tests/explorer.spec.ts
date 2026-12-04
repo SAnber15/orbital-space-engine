@@ -600,6 +600,9 @@ test("a hidden world stays selectable at the blocking limb and the full-screen e
   await expect(aster.locator("small")).toBeHidden();
   await p.keyboard.press("Shift+ArrowLeft");
   await p.keyboard.press("Shift+ArrowLeft");
+  // Keep the sightline fixed so the close-up still fills the frame.
+  // Orbital zoom now tilts toward the horizon on descent.
+  await btn(p, "Look around").click();
   for (let i = 0; i < 15; i++) await p.keyboard.press("=");
   await expect(aster).toHaveClass(/obstructed/);
   await expect(aster).toHaveClass(/edge/);
@@ -621,6 +624,9 @@ test("crowded touch labels clear the foreground and still fly to a hidden world"
     for (let i = 0; i < 3; i++) await p.keyboard.press("Shift+ArrowLeft");
     const blocked = p.locator(".target.obstructed");
     await expect(blocked).toHaveCount(3);
+    await expect(p.locator('button[data-body="lyra"]')).not.toHaveClass(
+      /obstructed/,
+    );
     await expect(p.locator(".target:visible")).toHaveCount(6);
     // Rime fills 80% of the short axis. Check the actual name, range and
     // icon bounds rather than the invisible padding of the touch button.
@@ -680,6 +686,12 @@ test("a narrow angled pass and close inspection keep each landmark reachable by 
   });
   try {
     await ready(p, "/#/world/ember");
+    await p.keyboard.press("Shift+ArrowLeft");
+    for (const text of await p.locator("[data-landmark] .site-name").all()) {
+      const box = await text.boundingBox();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    }
     await btn(p, "Low orbit").tap();
     const sites = p.locator("button[data-landmark]:visible");
     await expect(sites).toHaveCount(3);
@@ -721,6 +733,14 @@ test("wheel zoom crosses orbit states in place and returns without a flight", as
   await expect(altitude).toHaveText(start);
   await p.locator('[data-landmark="atlas"]').click();
   await expect(p.locator("h1")).toHaveText("Atlas Crater");
+  await expect(p.locator('[data-landmark="atlas"]')).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  const close = await altitude.innerText();
+  await p.locator('[data-landmark="atlas"]').hover();
+  await p.mouse.wheel(0, 300);
+  await expect(altitude).not.toHaveText(close);
   for (let i = 0; i < 10; i++) await p.keyboard.press("-");
   await expect(p.locator("h1")).toHaveText("Ember");
   await expect(btn(p, "Low orbit")).toBeVisible();

@@ -1,11 +1,11 @@
 // Bridge between the browser and the reusable renderer. Update moving
 // labels directly so React never needs to render on each animation frame.
 import type { RefObject } from "react";
-import type { SpaceEngine, Frame } from "../engine/engine";
+import type { SpaceEngine, Frame, Marker } from "../engine/engine";
 import type { Target } from "../engine/navigation";
 import { drawLabels, km } from "./markerLabels";
 import { bindHighlight } from "./highlight";
-import { bindInput } from "../engine/input";
+import { bindInput, wheelStep } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
 
@@ -55,6 +55,7 @@ export async function mountScene({
   ) => void;
   onInteract: () => void;
 }) {
+  const visible = new Map<string, Marker>();
   let lastView = "";
   const draw = (f: Frame) => {
     refreshHighlight();
@@ -68,7 +69,7 @@ export async function mountScene({
       lastView = key;
       onView(view, nav.landmark, nav.mode);
     }
-    const visible = new Map<string, import("../engine/engine").Marker>();
+    visible.clear();
     for (const [id, m] of f.landmarks) visible.set("@" + id, m);
     for (const [id, m] of f.markers) visible.set(id, m);
     drawLabels(
@@ -107,6 +108,23 @@ export async function mountScene({
   );
   resize.observe(el);
 
+  // A pin often sits directly under the pointer during descent. Continue
+  // the same wheel gesture over labels while leaving scrolling menus alone.
+  el.parentElement!.addEventListener(
+    "wheel",
+    (event) => {
+      if (
+        !(event.target instanceof Element) ||
+        !event.target.closest(".target")
+      )
+        return;
+      event.preventDefault();
+      e.nav.zoom(wheelStep(event, el.clientHeight));
+      e.invalidate();
+      onInteract();
+    },
+    { passive: false, signal: abort.signal },
+  );
   const unbind = bindInput(
     el,
     e.nav,

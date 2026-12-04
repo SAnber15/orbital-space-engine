@@ -36,6 +36,9 @@ type State = Placement & {
   angle?: number;
 };
 const previous = new WeakMap<HTMLButtonElement, State>();
+// Includes the horizontal padding around the 90 px landmark name.
+const siteWidth = (label: HTMLButtonElement) =>
+  label.dataset.landmark ? 96 : undefined;
 const settleMs = 100; // Keep the same easing rate as a world emerges.
 const turn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
@@ -62,8 +65,8 @@ function aroundLimb(
 function footprint(p: Placement, arrow = false): Box {
   if (p.stack)
     return {
-      left: p.x - 36,
-      right: p.x + 36,
+      left: p.x - (arrow ? 36 : 24),
+      right: p.x + (arrow ? 36 : 24),
       top: p.y - (p.stack === "above" ? 48 : 12),
       bottom: p.y + (p.stack === "below" ? 48 : 12),
     };
@@ -237,11 +240,20 @@ export function drawLabels(
     if (!label) continue;
     let obstruction = m.obstruction;
     const pos = m.visible
-      ? placeLabel(m.x, m.y, w, h, occupied, previous.get(label)?.west, (p) => {
-          const hit = m.obstructionAt?.(footprint(p));
-          if (hit) obstruction ??= hit;
-          return !hit;
-        })
+      ? placeLabel(
+          m.x,
+          m.y,
+          w,
+          h,
+          occupied,
+          previous.get(label)?.west,
+          (p) => {
+            const hit = m.obstructionAt?.(footprint(p));
+            if (hit) obstruction ??= hit;
+            return !hit;
+          },
+          siteWidth(label),
+        )
       : null;
     if (pos) position(label, m, pos, "normal", now, reduced, w, h);
     else if (obstruction) blocked.push([label, { ...m, obstruction }]);
@@ -255,6 +267,7 @@ export function drawLabels(
       h,
       occupied,
       old?.kind === "blocked" ? old : undefined,
+      siteWidth(label),
     );
     if (pos) position(label, m, pos, "blocked", now, reduced, w, h);
     else pending.push([label, m]);
@@ -265,7 +278,7 @@ export function drawLabels(
   );
   const compact: typeof pending = [];
   for (const [label, m] of pending) {
-    const pos = placeEdge(m.x, m.y, w, h, occupied);
+    const pos = placeEdge(m.x, m.y, w, h, occupied, siteWidth(label));
     if (pos) position(label, m, pos, "edge", now, reduced, w, h);
     else compact.push([label, m]);
   }

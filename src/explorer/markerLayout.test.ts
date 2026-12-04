@@ -104,3 +104,13 @@ it("keeps the full obstructed label outside the disk and separates shared bearin
     ),
   ).toBeNull();
 });
+
+it("flips a name clear of foreground ground or hands it to the rim without a distant jump", () => {
+  const controls = [{ left: 200, right: 400, top: 0, bottom: 50 }];
+  expect(
+    placeLabel(300, 300, 800, 600, [...controls], false, (p) => p.west)?.west,
+  ).toBe(true);
+  expect(
+    placeLabel(300, 300, 800, 600, controls, false, (p) => p.y < 100),
+  ).toBeNull();
+});

@@ -202,9 +202,7 @@ export function projectMarkers(
         (marker.visible && intersects(g, icon, width, height, focal)),
     );
     if (!blocker) continue;
-    marker.obstruction = obstruction(blocker);
-
-    pinToRim(marker, marker.obstruction, width, height);
+    pinToRim(marker, obstruction(blocker), width, height);
   }
 }
 

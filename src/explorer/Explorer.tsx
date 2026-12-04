@@ -402,7 +402,11 @@ export function Explorer() {
               <b className="marker-action">
                 {active === item.key ? "Recenter " : "Fly to "}
               </b>
-              {item.name}
+              {item.site ? (
+                <strong className="site-name">{item.name}</strong>
+              ) : (
+                item.name
+              )}
               <small />
             </span>
           </button>
