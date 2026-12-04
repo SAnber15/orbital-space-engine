@@ -8,6 +8,9 @@ flowchart LR
     Layers --> Scene["Globes, atmosphere, rings and sky"]
     Host["Host controls and links"] --> Intent["Travel or inspect"]
     Intent --> Nav["Navigation"]
+    Catalog --> Sites["Rotating surface landmarks"]
+    Sites --> Intent
+    Nav -->|Scroll or pinch| Camera
     Nav --> Path["Plan and sample a flight"]
     Path --> Camera["Camera pose"]
     Camera --> Render["Draw frame"]
@@ -16,6 +19,7 @@ flowchart LR
     Clock --> Budget["Frame budget"]
     Budget --> Render
     Render --> Events["Labels, bearings, progress and arrival"]
+    Sites --> Events
     Events --> Host
 ```
 
@@ -31,7 +35,7 @@ Each world keeps one label as you turn. Its anchor sits 22 CSS pixels above the 
 | --- | --- |
 | Circle and dot | The anchor is in view. Hover over the globe, rings or label to highlight them together. Keyboard focus gives the same feedback. |
 | Continuous arrow outline | The anchor is outside the frame. Follow the arrow to bring it back, even if you can still see part of the globe. |
-| Dashed arrow outline | A nearer globe completely covers this world. The arrow sits just outside the nearer globe and points inward. Hover for the blocking world's name. Screen readers also get the direction and the name of the blocker. |
+| Dashed arrow outline | A nearer globe covers the world’s center or its marker. A crescent can still be visible. The arrow sits just outside the nearer globe and points inward. Hover for the blocking world's name. Screen readers also get the direction and the name of the blocker. |
 
 Both arrows show distance to the surface. Select a label to travel or recenter the current world. The same button keeps keyboard focus through the reversible [circle-to-arrow animation](../src/explorer/markerIcon.ts). Reduced motion makes the change immediate.
 
@@ -44,6 +48,30 @@ To reproduce this view on desktop, open Rime in wide orbit and press **Shift + L
 On narrow screens, a name and distance can stack above or below a dashed arrow. If no placement fits, **Destinations** still lists every world. Press **L** to toggle labels. See the [camera and marker API](engine.md#camera-range-and-home) for the projection rules.
 
 The Home, pullback and Rime frames used Chrome at 1440 × 900 CSS pixels. The Lyra frame used WebKit touch emulation at 390 × 844 and 2× pixel density. All used the optimized local build with reduced motion.
+
+## Surface landmarks
+
+Only the current world's landmarks appear in the scene. On Ember, **Atlas Crater** and **Twin Pits** start on the near side. **Umbra Basin** starts beyond the horizon. Each has its own selectable gold marker in both wide and low orbit.
+
+| Continuous descent | Low orbit shortcut |
+| --- | --- |
+| [![Looking toward the horizon while zooming toward the center of Ember](navigation/descent.jpg)](navigation/descent.jpg) | [![Atlas Crater on the angled ground with two dashed arrows above the horizon](navigation/horizon.jpg)](navigation/horizon.jpg) |
+
+Scroll, pinch or use **+** and **−** to move continuously. In orbit around a solid world, the camera tilts as it descends and keeps the central patch of ground in view. Drag to move across the surface. Free look preserves the viewing direction while zooming. The **Low orbit** button still flies to an authored pass, where dragging turns the camera in place. Ringed worlds keep a safe distance from their rings.
+
+Visible pins follow the rotating surface. Names stay upright. A thin line connects a displaced pin to its location. A solid gold arrow indicates an off-screen site. A dashed one sits beyond the visible horizon and points inward toward a hidden site. When the horizon is outside the frame, the edge arrow indicates the surface direction. Arrows show straight-line distance from the camera. In tight spaces a compact arrow reveals its name on hover or keyboard focus.
+
+Select a pin, arrow or entry in **Landmarks** to inspect that site. The camera centers the location and holds its longitude. Zoom back out to release the selection, or choose **Wide orbit** for the original approach. **L** toggles both world and landmark markers.
+
+<img src="navigation/index.jpg" width="260" alt="Ember expanded in Destinations with three named sites and their coordinates">
+
+**Destinations** works from anywhere. Choose a world to enter orbit or expand its landmark count to visit a specific site directly. Simple view lists names and coordinates. The browser link still records the world and opens wide orbit on reload.
+
+The descent and pass above used the optimized local build in Chrome at 1440 × 900 CSS pixels. The index used WebKit touch emulation at 390 × 844 and 2× pixel density. All used reduced motion. [Configure landmarks and camera behavior](engine.md#add-a-landmark).
+
+### Local navigation checks
+
+A Chrome sweep rotated and zoomed around Ember at 1120 × 700, 390 × 844, 320 × 568 and 740 × 360. All 216 sampled views retained their markers and kept visible names and icons within the frame. This check used reduced motion. Compact arrows were checked by icon bounds. Separate touch emulation covered pinch zoom and interrupted travel. Physical phone testing remains open.
 
 ## Follow a double-click
 

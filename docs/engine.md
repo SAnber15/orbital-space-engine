@@ -51,6 +51,28 @@ Home keeps its configured pose and `nav.active === null`. The engine chooses the
 
 Free look and orbit share the same distance limits, including clearance for nearby moons and rings. Zoom moves the camera first and adjusts the lens at the limits. Pulling back from a horizon follows the original sightline so the globe comes into frame. Switching to orbit aims at the pivot. Use `snap(null)` to reset Home immediately.
 
+For an active world, zoom slows near the surface. In orbit, [approachSurface](../src/engine/views.ts) derives the pitch from the centered pose on each frame. Reversing the zoom retraces that path. Ringed worlds skip the pitch. Free look retains the chosen bearing. Orbit shortcuts still use planned flights.
+
+Tune the continuous approach in [cameraSettings.ts](../src/engine/cameraSettings.ts). `zoomOriginRadii` controls near-ground sensitivity. `tiltStart` sets the start of the pitch above the safe minimum radius. `horizonFraction` controls the final angle. Keep `lowExit` slightly larger than `lowEnter` to avoid repeated mode changes near the boundary. These thresholds are distances above the safe minimum, measured in body radii. `nav.low` follows altitude during manual zoom.
+
+## Add a landmark
+
+Add an optional `landmarks` array to any body in the [catalog](../src/engine/catalog.ts). Remove an entry to remove its pin and both menu entries.
+
+```ts
+landmarks: [
+  { id: "atlas", name: "Atlas Crater", latitude: 8.66, longitude: 15.2 },
+]
+```
+
+IDs must be unique within a body. Use lowercase letters, digits and hyphens, starting with a letter. Latitude spans −90 to 90 degrees, positive north. Longitude spans −180 to 180 degrees, increasing to the right from the left seam of the terrain image. For a map point at fractions `u, v` from the top left, use `90 - 180 * v` for latitude and `360 * u` for longitude, subtracting 360 if the result exceeds 180.
+
+[Landmark projection](../src/engine/landmarks.ts) inverts the surface shader's current spin and applies the same axial tilt. It samples the existing displacement map at load time to approximate pin height. Horizon visibility uses the reference sphere. Small ridges, polar blending, clouds and transparent rings can differ from this approximation.
+
+Call `engine.visitLandmark("ember", "atlas")` from any view. It returns false for an unknown site or a busy camera. It shares the inspection flight, Skip, Cancel and reduced-motion behavior. On arrival, `nav.landmark` is the site ID. Changing world, recentering, inspecting unnamed ground or zooming out of low orbit clears the selection. The arrival callback still receives the body ID.
+
+`frame.landmarks` maps local IDs to markers while visiting a world. It is empty at Home and during travel. For sites, `km` measures distance to the surface point. An obstruction identifies the host globe when the site lies beyond the horizon. With no visible rim, use the supplied edge bearing along the surface. The [explorer](../src/explorer/Landmarks.tsx) provides an index and keeps the names out of the rendering code.
+
 ## Markers and highlighting
 
 Read each entry of `frame.markers` in the order below. The engine supplies a suggested icon position `x, y` in canvas-relative CSS pixels. The distance `km` runs from the camera to the reference surface. Arrow bearings are clockwise radians from screen right.
@@ -63,7 +85,7 @@ Read each entry of `frame.markers` in the order below. The engine supplies a sug
 
 The [projection](../src/engine/markers.ts) follows the upper tangent of the reference sphere with a 22 CSS pixel gap. Orbit, zoom and camera rotation all use this same anchor. Hosts can use `bearing` directly for either arrow.
 
-A world counts as hidden when a single nearer reference sphere covers its entire apparent disk and either its center or its anchor is in frame. A visible crescent restores the usual anchor rule. Rings, atmosphere, terrain relief and combined coverage by several bodies are excluded from this test.
+A nearer reference sphere can cover the projected center or the anchor icon before the last crescent disappears. Either triggers the dashed arrow. When both center and anchor are outside the frame, the usual edge arrow applies. Rings, atmosphere and terrain relief are excluded. A host can also pass a CSS pixel rectangle to `marker.obstructionAt?.(box)` to check its text placement. The explorer tries the other side of the icon before moving the label to the rim.
 
 For a custom layout, `obstruction.id` identifies the nearest covering world. `target` gives the projected hidden center, clamped to the frame. Optional `center` gives the blocker's center when in view. Each `rim` sample supplies a visible tangent point `x, y` and an outward unit normal `nx, ny`. Place the label outside that tangent and aim the arrow from its final location toward `target`. An empty rim calls for an edge placement.
 

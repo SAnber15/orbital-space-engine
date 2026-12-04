@@ -11,7 +11,7 @@ Orbital began as the rendering part of a larger project. This repository follows
 
 Between v5 and v6, the opening began expanding the configured system directly. Star streaks moved into the sky shader so nearby objects could obscure them. See the [v6 walkthrough and measurements](v6/README.md).
 
-Since v6, [Home and free look](architecture.md#find-a-world) share the orbital zoom range. Labels track one point above each globe. Arrows show surface distances and distinguish off-screen anchors from destinations hidden behind a nearer globe. Hover and keyboard focus highlight the body and its label together. These changes are on the main branch.
+Since v6, [Home and free look](architecture.md#find-a-world) share the orbital zoom range. Labels track one point above each globe. Arrows show surface distances and distinguish off-screen anchors from destinations hidden behind a nearer globe. Hover and keyboard focus highlight the body and its label together. The main branch also includes [surface landmarks](architecture.md#surface-landmarks), direct travel from the destination index and continuous zoom into a tilted low orbit.
 
 ## How the history was extracted
 

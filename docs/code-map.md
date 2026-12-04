@@ -24,12 +24,13 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 | Ocean, bands and rings | [ocean](../src/engine/materials/ocean.ts) · [gas](../src/engine/materials/gas.ts) · [rings](../src/engine/materials/rings.ts) · [sampling](../src/engine/materials/sampling.ts) | Surface-specific lighting, storms, ring shadows and shared texture sampling |
 | Camera framing | [views.ts](../src/engine/views.ts) | Home, orbit and low views, rotation and zoom |
 | Trip behavior | [navigation.ts](../src/engine/navigation.ts) · [flight.ts](../src/engine/flight.ts) | Camera state, interruption, curve planning, clearance and easing |
+| Surface landmarks | [Catalog](../src/engine/catalog.ts) · [Coordinates](../src/engine/landmarks.ts) · [Index](../src/explorer/Landmarks.tsx) | Define named sites, follow tilt and rotation, or change the location list |
 | Surface inspection | [picking.ts](../src/engine/picking.ts) · [engine.ts](../src/engine/engine.ts) · [views.ts](../src/engine/views.ts) | Nearest globe hit, held longitude and close camera pose |
 | Drag, tap, pinch and wheel | [input.ts](../src/engine/input.ts) | Pointer gestures and cleanup |
 | Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) · [geometry.ts](../src/engine/geometry.ts) | Pixel limits and adaptation under load |
 | Opening | [settings](../src/engine/settings.ts) · [clock](../src/engine/intro.ts) · [light](../src/engine/lightField.ts) · [expansion](../src/engine/expansion.ts) | Timing, readiness, spiral and temporary 3D transforms |
 | Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) · [openingScene.ts](../src/explorer/openingScene.ts) | Replay policy, accessibility and opening controls |
-| Anchor, direction and obstruction | [markers.ts](../src/engine/markers.ts) | Project the top of each globe, find full coverage by a nearer globe and report its visible outline |
+| Anchor, direction and obstruction | [markers.ts](../src/engine/markers.ts) | Project the top of each globe, check the center and label against nearer globes and report its visible outline |
 | Label placement | [markerLayout.ts](../src/explorer/markerLayout.ts) | Keep names clear of controls, arrange edge arrows and fit hidden destinations around a foreground globe |
 | Label movement and text | [markerLabels.ts](../src/explorer/markerLabels.ts) | Follow the anchor, ease spacing changes, format distances and describe the blocker |
 | Circle and arrow animation | [markerIcon.ts](../src/explorer/markerIcon.ts) · [explorer.css](../src/explorer/explorer.css) | Change the reversible outline, timing, dashed stroke and compact label style |

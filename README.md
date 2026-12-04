@@ -29,7 +29,15 @@ Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). 
 
 Hover over a world, its rings or its name to highlight the object and label together. Each name follows one point above the globe. When that point leaves the screen, the circle becomes an arrow at the edge. A **dashed arrow** beside a nearer world points toward a destination hidden behind it. Both arrows show the distance to the surface. Select either to fly there. [See examples on desktop and mobile](docs/architecture.md#find-a-world).
 
-**A first flight.** Select **Halo** and try **Ring pass**. Press **D** to visit **Ember**, then double-click a crater. Choose **Wide orbit** to pull back. On touchscreens, drag, pinch and double-tap.
+**Try a descent.** Open **Destinations** and select **Ember**. Scroll or pinch toward the ground. The camera tilts toward the horizon while keeping the same spot centered. Reverse the gesture to pull back, or use the orbit buttons for preset views.
+
+**Visit a landmark.** Gold markers belong to the current world. Select **Atlas Crater** to inspect it, or follow the dashed gold arrow to **Umbra Basin** on the far side. The **Landmarks** button lists local sites. From anywhere, expand **3 landmarks** under Ember in **Destinations** to fly directly to a site.
+
+| Ember · wide orbit | Atlas Crater · inspection |
+| --- | --- |
+| [![Gold surface markers and a far-side arrow around Ember](docs/navigation/landmarks.jpg)](docs/navigation/landmarks.jpg) | [![Close view of the rim of Atlas Crater](docs/navigation/atlas.jpg)](docs/navigation/atlas.jpg) |
+
+[See the angled pass and mobile index](docs/architecture.md#surface-landmarks) · [Configure a landmark](docs/engine.md#add-a-landmark)
 
 | Halo · ring shadows | Selene · Aster in the distance |
 | --- | --- |
@@ -47,6 +55,7 @@ Hover over a world, its rings or its name to highlight the object and label toge
 | Inspect a spot | Double-click, double-tap or press I for the center |
 | Highlight a world | Hover over it or its name, or Tab to its marker |
 | Choose a destination | Select a body or its label, or press D |
+| Inspect a named location | Select a gold marker or choose a site from Landmarks |
 | Switch between orbit and free look | O at Home or in wide orbit |
 | Skip or cancel travel | S or Escape |
 | Return to the system | Home |
@@ -88,6 +97,7 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | To change… | Start with… |
 | --- | --- |
 | Planets, moons, sizes and positions | [World catalog](src/engine/catalog.ts) |
+| Named surface locations | [Landmark coordinates](docs/engine.md#add-a-landmark) · [Ember example](src/engine/catalog.ts) |
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
 | Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
