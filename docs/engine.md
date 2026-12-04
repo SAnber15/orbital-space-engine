@@ -58,7 +58,7 @@ Read each entry of `frame.markers` in this order. Coordinates are CSS pixels and
 | Condition | Suggested display |
 | --- | --- |
 | `marker.visible` | Place a name near `x, y`. A partial globe or ring can already be visible. |
-| `marker.bearing !== undefined` | Pin the same label near `x, y` on the perimeter and show `km` below it. The bearing gives the direction in radians clockwise from screen right. Zero points right. |
+| `marker.bearing !== undefined` | Pin the same label near `x, y` on the perimeter and show `km` below it. Rotate the arrow by the bearing in radians clockwise from screen right. Zero points right. |
 | Neither | Omit the marker. Another world can block the view. Keep the body in the picker. |
 
 Near the edge, the suggested position follows the projected label. Farther outside the view it moves toward the bearing, including behind the camera. Visibility uses reference spheres and samples the ring rim and partially obscured disks. Very thin slivers can cross the boundary between samples. The example [layout](../src/explorer/markerLayout.ts) reserves room for controls and skips a label if no slot fits.
