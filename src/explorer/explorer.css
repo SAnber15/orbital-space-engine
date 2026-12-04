@@ -674,3 +674,29 @@ dd {
     }
   }
 }
+
+.hint {
+  text-align: center;
+  line-height: 1.65;
+}
+.target.moon i {
+  width: 11px;
+  height: 11px;
+}
+.target.moon span {
+  font-size: 12px;
+  color: #d8e2ec;
+}
+.notice:not(:empty) {
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: #080e18e8;
+  text-align: center;
+  pointer-events: none;
+}

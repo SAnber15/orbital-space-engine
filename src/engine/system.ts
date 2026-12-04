@@ -6,6 +6,9 @@ export type Surface = "ocean" | "ringed" | "ember" | "ice";
 export type Body = {
   id: string;
   name: string;
+  // Optional metadata for a moon. Coordinates remain absolute, like its parent.
+  parentId?: string;
+  thumbnail?: string;
   surface: Surface;
   features?: PlanetFeatures;
   maps?: { terrain: string; detail: string; thumbnail?: string };
@@ -60,5 +63,16 @@ export function validateSystem(s: System) {
         distance(b.center, other.center) <= clearance(b) + clearance(other)
       )
         throw Error("Overlapping bodies " + b.id + " and " + other.id);
+  }
+  const parents = new Map(s.bodies.map((b) => [b.id, b.parentId]));
+  for (const body of s.bodies) {
+    const seen = new Set([body.id]);
+    let id = body.parentId;
+    while (id !== undefined) {
+      if (!parents.has(id) || seen.has(id))
+        throw Error("Invalid parent for " + body.id);
+      seen.add(id);
+      id = parents.get(id);
+    }
   }
 }

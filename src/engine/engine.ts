@@ -1,4 +1,6 @@
-import { renderSettings } from "./settings.js";
+import { SpherePool } from "./geometry.js";
+import { nearestSurface } from "./picking.js";
+import { renderSettings, type TravelSettings } from "./settings.js";
 import { projectMarkers } from "./markers.js";
 import {
   NoToneMapping,
@@ -14,7 +16,7 @@ import {
 import { drawExpansion, type ExpansionOptions } from "./expansion.js";
 import { Navigation, type Target } from "./navigation.js";
 import { createSky } from "./sky.js";
-import { createPlanet } from "./planets.js";
+import { createPlanet, noiseTexture } from "./planets.js";
 import { validateSystem, type System } from "./system.js";
 import { skyExposure } from "./lighting.js";
 import { loadTextures } from "./textures.js";
@@ -46,6 +48,8 @@ export class SpaceEngine {
   private renderer: WebGLRenderer;
   private sky: ReturnType<typeof createSky>;
   private planets = new Map<Group, ReturnType<typeof createPlanet>>();
+  private spheres = new SpherePool();
+  private grain = noiseTexture();
   private sun: Vector3;
   private frame: Frame = {
     markers: new Map(),
@@ -72,10 +76,12 @@ export class SpaceEngine {
     readonly system: System,
     private maps: Map<string, Texture>,
     private events: Events,
+    travel: Partial<TravelSettings>,
   ) {
     this.nav = new Navigation(
       system,
       canvas.clientWidth / Math.max(1, canvas.clientHeight),
+      travel,
     );
     this.sun = new Vector3(...system.sunlight).normalize();
     this.renderer = new WebGLRenderer({
@@ -113,7 +119,14 @@ export class SpaceEngine {
     this.scene.add(this.sky.root);
     try {
       for (const b of system.bodies) {
-        const planet = createPlanet(b, maps, this.sun, system.bodies);
+        const planet = createPlanet(
+          b,
+          maps,
+          this.sun,
+          system.bodies,
+          this.spheres,
+          this.grain,
+        );
         const root = planet.root;
         root.name = b.id;
         root.position.set(...b.center);
@@ -138,6 +151,7 @@ export class SpaceEngine {
     system: System,
     signal: AbortSignal,
     events: Events = {},
+    options: { travel?: Partial<TravelSettings> } = {},
   ) {
     validateSystem(system);
     if (
@@ -153,7 +167,13 @@ export class SpaceEngine {
     );
     try {
       signal.throwIfAborted();
-      return new SpaceEngine(canvas, system, maps, events);
+      return new SpaceEngine(
+        canvas,
+        system,
+        maps,
+        events,
+        options.travel ?? {},
+      );
     } catch (error) {
       for (const map of maps.values()) map.dispose();
       throw error;
@@ -187,6 +207,13 @@ export class SpaceEngine {
   }
   travel(target: Target, low = false) {
     if (!this.nav.travel(target, low)) return false;
+    return this.started(target);
+  }
+  inspect(id: string, direction: Vector3) {
+    if (!this.nav.inspect(id, direction)) return false;
+    return this.started(id);
+  }
+  private started(target: Target) {
     this.lastTrip = this.nav.trip;
     if (!this.lastTrip) this.change = target;
     this.invalidate();
@@ -209,11 +236,26 @@ export class SpaceEngine {
     this.invalidate();
   }
   setReduced(value: boolean) {
+    if (this.nav.reduced !== value) this.previous = 0;
     this.nav.setReduced(value);
     if (value) this.fullResolution();
     this.invalidate();
   }
-  pick(clientX: number, clientY: number): Target {
+  private syncCamera() {
+    const camera = this.camera,
+      p = this.nav.pose;
+    camera.position.copy(p.eye);
+    camera.quaternion.copy(p.rotation);
+    if (camera.fov !== p.fov) {
+      camera.fov = p.fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  }
+  surfaceAt(clientX: number, clientY: number) {
+    // A link, Skip or reduced-motion snap can update navigation before
+    // the next paint. Never cast a new gesture from the preceding orbit.
+    this.syncCamera();
     const r = this.canvas.getBoundingClientRect();
     this.ray.setFromCamera(
       new Vector2(
@@ -222,11 +264,29 @@ export class SpaceEngine {
       ),
       this.camera,
     );
-    const hit = this.ray.intersectObjects([...this.planets.keys()], true)[0];
-    if (!hit) return null;
-    let node = hit.object;
-    while (node.parent && node.parent !== this.scene) node = node.parent;
-    return node.name;
+    return nearestSurface(this.ray.ray, this.planets.keys());
+  }
+  pick(clientX: number, clientY: number): Target {
+    const surface = this.surfaceAt(clientX, clientY);
+    let distance = surface?.distance ?? Infinity,
+      id = surface?.id ?? null;
+    // A ring is a travel target, but never a patch of ground to inspect.
+    for (const { belt, root } of this.planets.values()) {
+      if (!belt) continue;
+      const hit = this.ray.intersectObject(belt, false)[0];
+      if (hit && hit.distance < distance) {
+        distance = hit.distance;
+        id = root.name;
+      }
+    }
+    return id;
+  }
+  get renderStats() {
+    return {
+      scale: this.scale.value,
+      triangles: this.renderer.info.render.triangles,
+      calls: this.renderer.info.render.calls,
+    };
   }
   private project() {
     const eye = this.camera.position;
@@ -266,15 +326,9 @@ export class SpaceEngine {
     if (this.nav.reduced && !changed && !this.dirty) return;
     if (!this.nav.reduced) this.time += dt;
     this.dirty = false;
+    this.syncCamera();
     const camera = this.camera,
       p = this.nav.pose;
-    camera.position.copy(p.eye);
-    camera.quaternion.copy(p.rotation);
-    if (camera.fov !== p.fov) {
-      camera.fov = p.fov;
-      camera.updateProjectionMatrix();
-    }
-    camera.updateMatrixWorld();
     const visible = sunlightAt(
       p.eye,
       this.sun,
@@ -292,12 +346,26 @@ export class SpaceEngine {
         light,
         this.expansion?.options.starTrails,
       );
-      for (const planet of this.planets.values())
+      const focalPixels =
+        (this.canvas.height * camera.projectionMatrix.elements[5]) / 2;
+      for (const planet of this.planets.values()) {
+        const distance =
+          camera.position.distanceTo(planet.root.position) /
+          planet.root.scale.x;
+        // Hold the picked longitude through arrival and cancellation. Wind
+        // keeps moving. Rotation resumes from this phase without a jump.
+        const held =
+          (this.nav.inspecting && this.nav.active === planet.root.name) ||
+          (this.nav.trip?.inspecting &&
+            this.nav.trip.target === planet.root.name);
         planet.update(
           this.time,
-          camera.position.distanceTo(planet.root.position) /
-            planet.root.scale.x,
+          this.nav.reduced || held ? 0 : dt,
+          distance,
+          focalPixels / distance,
+          this.scale.value,
         );
+      }
       this.renderer.render(this.scene, camera);
     };
     if (this.expansion) {
@@ -334,9 +402,7 @@ export class SpaceEngine {
     this.raf = 0;
     if (this.disposed) return;
     try {
-      const dt = this.previous
-        ? Math.min(0.15, Math.max(0, (now - this.previous) / 1000))
-        : 0;
+      const dt = this.previous ? Math.max(0, (now - this.previous) / 1000) : 0;
       this.previous = now;
       if (!this.nav.reduced || this.expansion) {
         const ratio = this.density * this.scale.sample(dt, !!this.expansion);
@@ -367,6 +433,8 @@ export class SpaceEngine {
     this.pause();
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     for (const planet of this.planets.values()) planet.dispose();
+    this.spheres.dispose();
+    this.grain.dispose();
     this.sky.dispose();
     for (const map of this.maps.values()) map.dispose();
     this.scene.clear();

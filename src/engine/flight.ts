@@ -1,10 +1,8 @@
+import { CatmullRomCurve3, MathUtils, Quaternion, Vector3 } from "three";
 import {
-  CatmullRomCurve3,
-  MathUtils,
-  Matrix4,
-  Quaternion,
-  Vector3,
-} from "three";
+  resolveTravelSettings,
+  type TravelSettings,
+} from "./cameraSettings.js";
 
 /** World coordinates in thousands of km, vertical field of view in degrees. */
 export type Pose = { eye: Vector3; rotation: Quaternion; fov: number };
@@ -207,14 +205,16 @@ export function planFlight(
   focus: Vector3,
   obstacles: Obstacle[],
   local = false,
+  timing: Partial<TravelSettings> = {},
 ) {
+  const { transferSeconds, localSeconds } = resolveTravelSettings(timing);
+  const duration = local ? localSeconds : transferSeconds;
   const from = copyPose(start),
     to = copyPose(end);
   const distance = from.eye.distanceTo(to.eye);
-  const turn = from.rotation.angleTo(to.rotation);
   if (distance < 1e-7)
     return {
-      duration: 1.4 + turn * 1.75,
+      duration,
       sample(t: number): Pose {
         const u = smoothstep(t, 0, 1);
         return {
@@ -252,7 +252,7 @@ export function planFlight(
         length / distance +
         0.65 * growth +
         (0.27 * length) / nearest +
-        0.65 * angle,
+        1.1 * angle,
     );
   }
   if (track) {
@@ -268,38 +268,22 @@ export function planFlight(
         .multiply(attitudes[i + 1])
         .normalize();
   }
-  // Acquire the target near the departure horizon first. Spread any residual
-  // twist needed to meet the arrival horizon over the entire transfer. Near a
-  // pole the horizon is ambiguous, so keep the transported frame instead.
-  const up = new Vector3(0, 1, 0).applyQuaternion(from.rotation);
-  const firstAim =
-    track && Math.abs(up.dot(directions[0])) < 0.99
-      ? new Quaternion().setFromRotationMatrix(
-          new Matrix4().lookAt(from.eye, focus, up),
-        )
-      : track
-        ? attitudes[0]
-        : from.rotation;
-  const horizon = track
-    ? attitudes[0].clone().invert().multiply(firstAim)
+  // Ease from the departing camera to the transported horizon in one
+  // shortest turn. Acquiring heading and roll separately can spin the
+  // whole frame twice when the next body starts behind the viewer.
+  const initialOffset = track
+    ? attitudes[0].clone().invert().multiply(from.rotation)
     : new Quaternion();
-  const initialOffset = firstAim.clone().invert().multiply(from.rotation);
   const finalOffset = track
     ? attitudes[last].clone().invert().multiply(to.rotation)
     : new Quaternion();
   // Let the lens find a far-off target before translation gathers speed.
   // A low pass then pans away from the center toward the local horizon.
-  const acquire = track ? from.rotation.angleTo(firstAim) / Math.PI : 0;
+  const acquire = initialOffset.angleTo(new Quaternion()) / Math.PI;
   const settle = finalOffset.angleTo(new Quaternion()) / Math.PI;
-  const acquireBy = local ? 0.6 : 0.21 + 0.34 * acquire;
-  const settleFrom = local ? 0.34 : 0.72 - 0.4 * settle;
-  const duration = local
-    ? clamp(7.2 + 0.45 * Math.log1p(distance) + 1.6 * (acquire + settle), 7, 11)
-    : clamp(
-        7.8 + 1.32 * Math.log1p(distance) + 3.0 * acquire + 0.27 * turn,
-        11,
-        20,
-      );
+  // Give large turns more of the same shot, without extending its clock.
+  const acquireBy = 0.32 + 0.48 * acquire;
+  const settleFrom = 0.72 - 0.5 * settle;
   const bank =
     Math.sign(
       new Vector3(1, 0, 0).applyQuaternion(from.rotation).dot(directions[0]),
@@ -326,21 +310,19 @@ export function planFlight(
       const eye = outside(points[lo].clone().lerp(points[hi], f), bounds);
       // A brief tracking delay lets a moving subject drift through frame
       // during a turn. Taper it to zero to meet both exact endpoint poses.
-      const pan = segment(u - (0.22 / duration) * cruise);
+      const pan = segment(u - 0.014 * cruise);
+      const offset = local
+        ? initialOffset.clone().slerp(finalOffset, glide(t, 0.16, 0.16))
+        : new Quaternion()
+            .slerp(initialOffset, 1 - smoothstep(t, 0, acquireBy))
+            .multiply(
+              new Quaternion().slerp(finalOffset, smoothstep(t, settleFrom, 1)),
+            );
       const rotation = track
         ? attitudes[pan.lo]
             .clone()
             .slerp(attitudes[pan.hi], pan.f)
-            .multiply(new Quaternion().slerp(horizon, 1 - u))
-            .multiply(
-              new Quaternion().slerp(
-                initialOffset,
-                1 - smoothstep(t, 0, acquireBy),
-              ),
-            )
-            .multiply(
-              new Quaternion().slerp(finalOffset, smoothstep(t, settleFrom, 1)),
-            )
+            .multiply(offset)
         : from.rotation.clone().slerp(to.rotation, u);
       rotation.multiply(
         new Quaternion().setFromAxisAngle(
@@ -348,7 +330,7 @@ export function planFlight(
           bank * 0.038 * cruise * Math.cos(Math.PI * u),
         ),
       );
-      return { eye, rotation, fov: lerp(from.fov, to.fov, u) + 1.2 * cruise };
+      return { eye, rotation, fov: lerp(from.fov, to.fov, u) };
     },
   };
 }

@@ -30,8 +30,7 @@ it("is seekable, leaves the source untouched and settles exactly on the authored
   expect(mid.eye.distanceTo(to.eye)).toBeGreaterThan(
     flight.sample(0.95).eye.distanceTo(to.eye) * 4,
   );
-  expect(flight.duration).toBeGreaterThanOrEqual(11);
-  expect(flight.duration).toBeLessThanOrEqual(20);
+  expect(flight.duration).toBe(3);
 });
 it("turns and zooms without inventing translation when already at the target", () => {
   const a = pose(0, 2, 0),

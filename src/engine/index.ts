@@ -15,4 +15,12 @@ export {
 export { hasRings, resolvePlanet, type PlanetFeatures } from "./features.js";
 export { mapsFor } from "./textures.js";
 export type { ExpansionOptions } from "./expansion.js";
-export { renderSettings, openingDefaults } from "./settings.js";
+export {
+  renderSettings,
+  openingDefaults,
+  qualitySettings,
+  inputSettings,
+  cameraSettings,
+  travelSettings,
+  type TravelSettings,
+} from "./settings.js";

@@ -18,7 +18,11 @@ export function Controls({
         <dt>Zoom</dt>
         <dd>Scroll / pinch / ±</dd>
         <dt>Travel</dt>
-        <dd>Select a planet</dd>
+        <dd>Select a planet or moon</dd>
+        <dt>Inspect surface</dt>
+        <dd>Double-click / double-tap</dd>
+        <dt>Inspect center</dt>
+        <dd>I</dd>
         <dt>Destinations</dt>
         <dd>D</dd>
         <dt>Orbit / free look</dt>

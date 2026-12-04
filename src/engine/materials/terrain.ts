@@ -28,12 +28,17 @@ export const terrain = /* glsl */ `
     float sunSlope=day*inversesqrt(max(.01,1.-day*day));
     float horizon=-1.;
     float d=spacing;
+    float taps=mix(5.,9.,detailQuality);
+    // Keep the same shadow reach when tracing fewer intermediate ridges.
+    float stride=8./(taps-1.);
+    float growth=pow(1.65,stride);
     for(int i=0;i<9;i++) {
-      float sampleMip=mip+max(0.,float(i)*.53-2.1);
+      if(float(i)>=taps) break;
+      float sampleMip=mip+max(0.,min(8.,float(i)*stride)*.53-2.1);
       float rise=groundHeight(normalize(n+d*tangent),sampleMip)-h;
       float slope=rockAmplitude*reliefScale*(rise-.009)/d-.5*d;
       horizon=max(horizon,slope);
-      d*=1.65;
+      d=min(d*growth,spacing*pow(1.65,8.));
     }
     float shadow=smoothstep(-.10,.069,sunSlope-horizon);
     return mix(shadow,1.,smoothstep(.62,.8,day));
@@ -66,7 +71,7 @@ export const terrain = /* glsl */ `
       float t=clamp((x-lo)/(hi-lo),0.,1.);
       return 6.*t*(1.-t)/(hi-lo);
     }
-    vec3 impact(vec2 p,float wear,float footprint) {
+    vec4 impact(vec2 p,vec2 light,float sunSlope,float wear,float footprint) {
       vec3 seed=impactSeed(floor(p));
       float radius=.075+.19*pow(seed.z,2.);
       vec2 delta=fract(p)-.5-.39*(seed.xy-.5);
@@ -75,6 +80,7 @@ export const terrain = /* glsl */ `
       float age=fract(dot(seed,vec3(5.1,17.7,11.3)));
       float pixel=footprint/radius;
       float strength=smoothstep(.23,.68,age)*(1.-smoothstep(.10,.47,pixel));
+      if(strength<=0.) return vec4(0.);
       float erosion=smoothstep(-.26,.31,wear+.12*(1.-age));
       r*=1.+(.083+.14*(1.-age))*wear;
       float rimWidth=.20+.13*erosion+.58*pixel;
@@ -86,14 +92,25 @@ export const terrain = /* glsl */ `
                 -.068*intact*sign(r-1.)*rampSlope(0.,rimWidth,abs(r-1.))
                 -.035*rampSlope(0.,.32,r)*smoothstep(.19,.26,radius)
                 -.018*rampSlope(1.,1.55,r);
-      return strength*vec3(tilt*delta/max(.00001,d),-.22*bowl+.46*intact*ridge+.16*apron);
+      // Trace to the sunward rim in crater radii. Even flat crater floors
+      // fall into shadow at low sun angles, while the far wall stays lit.
+      vec2 radial=delta/max(.00001,d);
+      float along=r*dot(radial,light)/max(.001,length(light));
+      float reach=sqrt(max(0.,1.-r*r+along*along))-along;
+      float drop=reliefScale*(.18*bowl+.068*intact*(1.-ridge));
+      float blur=.018+.25*pixel;
+      float shade=bowl*smoothstep(-blur,blur,drop-sunSlope*reach);
+      float colour=-.22*bowl+.46*intact*ridge+.16*apron;
+      return strength*vec4(tilt*radial,colour,shade);
     }
-    vec4 impacts(vec3 p,vec3 weights,float wear,float footprint,float frequency) {
+    vec4 impacts(vec3 p,vec3 weights,vec3 light,float sunSlope,float wear,
+                 float footprint,float frequency,out float shade) {
       vec3 q=p*frequency;
       float pixel=footprint*frequency;
-      vec3 a=weights.x*impact(q.yz,wear,pixel);
-      vec3 b=weights.y*impact(q.zx,wear,pixel);
-      vec3 c=weights.z*impact(q.xy,wear,pixel);
+      vec4 a=weights.x*impact(q.yz,light.yz,sunSlope,wear,pixel);
+      vec4 b=weights.y*impact(q.zx,light.zx,sunSlope,wear,pixel);
+      vec4 c=weights.z*impact(q.xy,light.xy,sunSlope,wear,pixel);
+      shade=a.w+b.w+c.w;
       return vec4(b.y+c.x,a.x+c.y,a.y+b.x,a.z+b.z+c.z);
     }
   #endif
@@ -150,6 +167,13 @@ export const terrain = /* glsl */ `
                   *(1.-smoothstep(.001,.005,footprint));
       float fissure=(1.-smoothstep(0.,width+aa,fault))*intact;
       float rim=(1.-smoothstep(0.,width+aa,abs(fault-width*1.7)))*intact;
+      // Fine branches follow the disturbed ice beside the principal fault.
+      // Fade them before their width falls below the projected footprint.
+      float branch=abs(fract(a+2.3*b+.21*shear)-.5);
+      float nearby=1.-smoothstep(.015,.13,fault);
+      float fineIce=detailQuality*(1.-smoothstep(.001,.008,aa));
+      fissure+=.46*fineIce*nearby*intact*(1.-smoothstep(0.,.004+aa,branch));
+      fissure=min(1.,fissure);
       float frost=smoothstep(-.3,.35,grain(q,7.)+.55*weather+.15*grit);
       albedo=mix(albedo,vec3(.52,.68,.75),.40*frost);
       albedo=mix(albedo,vec3(.009,.042,.08),.92*fissure);
@@ -161,13 +185,28 @@ export const terrain = /* glsl */ `
       weights/=dot(weights,vec3(1.));
       vec3 q=n+.003*vec3(grain(n,53.),grain(n.zxy,67.),grain(n.yzx,79.));
       float wear=grain(n,196.)+.55*grain(n,460.)+.26*grit;
-      vec4 basins=impacts(q,weights,wear,footprint,37.)
-                 +impacts(q+vec3(.21,.13,.07),weights,wear,footprint,149.);
+      vec3 tangentLight=l-day*n;
+      float sunSlope=max(0.,day)/max(.01,length(tangentLight));
+      float largeShade,smallShade;
+      vec4 basins=impacts(q,weights,tangentLight,sunSlope,wear,footprint,37.,largeShade);
+      basins+=impacts(q+vec3(.21,.13,.07),weights,tangentLight,sunSlope,wear,footprint,149.,smallShade);
+      float shade=largeShade+smallShade;
+      if(detailQuality>0. && footprint<.00024) {
+        float dustShade;
+        vec4 pitsClose=impacts(q.zxy,weights.zxy,tangentLight.zxy,sunSlope,
+                               wear,footprint,527.,dustShade);
+        basins+=detailQuality*pitsClose.yzxw;
+        shade+=detailQuality*dustShade;
+      }
+      visibility*=1.-.87*min(1.,shade)*min(1.,reliefScale);
       // Outcrops and fresh scarps expose loose rubble. Dust fills depressions
       // and softens their slopes. The same grains modulate color and light.
       float rock=smoothstep(-.18,.26,wear+.68*basins.w+1.5*convexity);
-      vec3 rubble=.115*rubbleSlope(n,1150.,footprint)
-                 +.076*rubbleSlope(n,3510.,footprint);
+      vec3 rubble=.115*rubbleSlope(n,1150.,footprint);
+      if(detailQuality>0.) {
+        rubble+=detailQuality*(.076*rubbleSlope(n,3510.,footprint)
+                             +.048*rubbleSlope(n,9300.,footprint));
+      }
       vec3 tilt=basins.xyz+(.52+.91*rock)*rubble;
       normal=normalize(normal-reliefScale*(tilt-n*dot(n,tilt)));
       fine=.00050*ridges+.000065*pits;

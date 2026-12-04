@@ -228,3 +228,115 @@ test("mixed planet layers use the normal picker, ring camera, links and removal"
   await expect(btn(p, "Visit Frost")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("inspect a different world from Home, cancel or skip, then return to wide orbit", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 1120, height: 700 });
+  await ready(p);
+  const main = p.locator("main");
+  await p.mouse.dblclick(814, 284);
+  await expect(main).toHaveAttribute("data-flight", "halo");
+  await p.keyboard.press("Escape");
+  await at(p, "home");
+  await expect(p).not.toHaveURL(/world/);
+  await p.mouse.dblclick(814, 284);
+  await btn(p, "Skip").click();
+  await expect(main).toHaveAttribute("data-view", "inspect");
+  await expect(p).toHaveURL(/#\/world\/halo$/);
+  await btn(p, "Wide orbit").click();
+  await p.keyboard.press("s");
+  await expect(main).toHaveAttribute("data-view", "orbit");
+  await p.keyboard.press("i");
+  await expect(main).toHaveAttribute("data-flight", "halo");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await expect(main).toHaveAttribute("data-view", "inspect");
+  await p.goBack();
+  await at(p, "home");
+  await expect(main).toHaveAttribute("data-view", "look");
+});
+
+test("touch inspection, moon links, recenter and simple view share the catalog", async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(p, "/#/world/selene");
+    await expect(p.getByText("Moon of Aster", { exact: true })).toBeVisible();
+    await p.touchscreen.tap(234, 410);
+    await p.touchscreen.tap(234, 410);
+    await expect(p.locator("main")).toHaveAttribute("data-view", "inspect");
+    await btn(p, "Destinations").tap();
+    await btn(p, "Selene Recenter").tap();
+    await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");
+    await visit(p, "Rime");
+    await at(p, "rime");
+    await expect(p).toHaveURL(/#\/world\/rime$/);
+    await p.goto("/?view=simple#/world/rime");
+    await expect(p.getByRole("img", { name: "Rime" })).toBeVisible();
+    await expect(p.locator(".still")).toHaveJSProperty("naturalWidth", 384);
+  } finally {
+    await p.close();
+  }
+});
+
+test("a host can tune both clocks and inspect the exact off-center direction it picked", async ({
+  page: p,
+}) => {
+  await p.goto("/?view=simple");
+  const result = await p.evaluate(async () => {
+    const modulePath = "/src/engine/index.ts";
+    const { SpaceEngine, system }: typeof import("../src/engine") =
+      await import(modulePath);
+    const canvas = document.createElement("canvas");
+    canvas.style.cssText =
+      "position:fixed;left:0;top:0;width:480px;height:320px";
+    document.body.append(canvas);
+    const e = await SpaceEngine.open(
+      canvas,
+      system,
+      new AbortController().signal,
+      {},
+      { travel: { transferSeconds: 1.8, localSeconds: 0.8 } },
+    );
+    try {
+      e.snap("aster");
+      e.advance(0);
+      e.snap("selene");
+      const beforePaint = e.surfaceAt(240, 160)?.id;
+      e.travel("ember");
+      const transfer = e.nav.trip!.path.duration;
+      e.advance(transfer);
+      const hit = e.surfaceAt(292, 149)!;
+      e.inspect(hit.id, hit.direction);
+      const local = e.nav.trip!.path.duration;
+      e.advance(local);
+      const center = e.surfaceAt(240, 160)!;
+      e.advance(2);
+      return {
+        transfer,
+        local,
+        beforePaint,
+        id: center.id,
+        error: hit.direction.angleTo(center.direction),
+        held: center.direction.angleTo(e.surfaceAt(240, 160)!.direction),
+      };
+    } finally {
+      e.dispose();
+      canvas.remove();
+    }
+  });
+  expect(result).toMatchObject({
+    transfer: 1.8,
+    local: 0.8,
+    beforePaint: "selene",
+    id: "ember",
+  });
+  expect(result.error).toBeLessThan(1e-6);
+  expect(result.held).toBeLessThan(1e-6);
+});

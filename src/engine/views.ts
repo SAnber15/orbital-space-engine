@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { cameraSettings as lens } from "./cameraSettings.js";
 import type { Pose } from "./flight.js";
 import type { Body, System } from "./system.js";
 import { hasRings, resolvePlanet } from "./features.js";
@@ -12,29 +13,48 @@ export const facing = (d: Vector3) =>
   new Quaternion().setFromRotationMatrix(
     new Matrix4().lookAt(new Vector3(), d, up),
   );
-export function homePose(s: System, aspect: number): Pose {
-  const vertical = Math.max(
-    52,
-    MathUtils.radToDeg(2 * Math.atan(0.52 / aspect)),
+const slope = (fov: number) => Math.tan(MathUtils.degToRad(fov / 2));
+const angle = (slope: number) => MathUtils.radToDeg(2 * Math.atan(slope));
+export function maxFov(aspect: number) {
+  return Math.min(
+    lens.maxVerticalFov,
+    angle(slope(lens.maxHorizontalFov) / aspect),
   );
+}
+
+export function homePose(s: System, aspect: number): Pose {
+  // Fit the opening on narrow screens by banking the horizon. An extremely
+  // wide lens would stretch the nearby globe whenever the viewer turns.
+  const portrait = 1 - MathUtils.smoothstep(aspect, 0.44, 1.07);
   return {
     eye: new Vector3(...s.home),
-    // Bank the portrait view to fit the same sunrise and gas giant diagonally.
-    rotation: facing(new Vector3(...s.facing)).multiply(
-      new Quaternion().setFromAxisAngle(
-        new Vector3(0, 0, 1),
-        -0.93 * (1 - MathUtils.smoothstep(aspect, 0.47, 1.14)),
+    rotation: facing(new Vector3(...s.facing))
+      .multiply(
+        new Quaternion().setFromAxisAngle(
+          new Vector3(0, 0, 1),
+          -MathUtils.degToRad(lens.portraitBank) * portrait,
+        ),
+      )
+      .multiply(
+        new Quaternion().setFromAxisAngle(
+          new Vector3(1, 0, 0),
+          MathUtils.degToRad(lens.portraitPitch) * portrait,
+        ),
       ),
-    ),
-    fov: Math.min(112, vertical),
+    fov: Math.min(maxFov(aspect), Math.max(lens.homeFov, angle(0.62 / aspect))),
   };
+}
+
+function closeRadius(b: Body) {
+  return b.radius * (hasRings(b) ? lens.ringPassRadii : lens.lowOrbitRadii);
 }
 export function limits(s: System, b: Body) {
   // Keep the whole inspection sphere clear of every neighboring body.
   const center = new Vector3(...b.center);
-  const near = b.radius * (hasRings(b) ? 1.95 : 1.067);
+  const near = closeRadius(b);
+  if (near <= clearance(b)) throw Error("Unsafe close view for " + b.id);
   const far = Math.min(
-    10 * b.radius,
+    lens.maxOrbitRadii * b.radius,
     ...s.bodies
       .filter((n) => n !== b)
       .map(
@@ -48,63 +68,145 @@ export function limits(s: System, b: Body) {
 export function orbitPose(s: System, b: Body, aspect: number): Pose {
   const { near, far } = limits(s, b);
   const direction = new Vector3(...b.approach).normalize();
-  const fov = 48;
+  const base = Math.min(lens.orbitFov, maxFov(aspect));
   const width = Math.min(1, aspect);
-  const coverage = hasRings(b) ? 0.64 : 0.8;
-  const distance =
-    b.radius *
-    Math.sqrt(
-      1 + 1 / (Math.tan(MathUtils.degToRad(fov / 2)) * coverage * width) ** 2,
-    );
+  const rings = hasRings(b);
+  const coverage = width * (rings ? lens.ringedCoverage : lens.orbitCoverage);
+  // Fit the globe against the shorter axis and the full ring envelope
+  // against the available width. Widen the lens when a moon limits the dolly.
+  const subjects = [{ radius: b.radius, coverage }];
+  if (rings)
+    subjects.push({ radius: clearance(b), coverage: aspect * lens.ringWidth });
+  const distance = clamp(
+    Math.max(
+      ...subjects.map(
+        ({ radius, coverage }) =>
+          radius * Math.sqrt(1 + 1 / (slope(base) * coverage) ** 2),
+      ),
+    ),
+    near,
+    far,
+  );
+  const required = Math.max(
+    ...subjects.map(
+      ({ radius, coverage }) =>
+        radius / (Math.sqrt(distance ** 2 - radius ** 2) * coverage),
+    ),
+  );
+  // Tall screens have ample room along the diagonal. Bank the ring plane
+  // into that space when a close neighbor prevents backing up further.
+  const bank = rings
+    ? MathUtils.degToRad(lens.portraitRingBank) *
+      (1 - MathUtils.smoothstep(aspect, 0.48, 0.85))
+    : 0;
   return {
     eye: direction
       .clone()
-      .multiplyScalar(clamp(distance, near, far))
+      .multiplyScalar(distance)
       .add(new Vector3(...b.center)),
-    rotation: facing(direction.negate()),
-    fov,
+    rotation: facing(direction.negate()).multiply(
+      new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), bank),
+    ),
+    fov: Math.min(maxFov(aspect), angle(required)),
   };
 }
-export function turn(p: Pose, dx: number, dy: number, center?: Vector3): Pose {
-  if (!center)
-    return {
-      ...p,
-      rotation: p.rotation
-        .clone()
-        .multiply(new Quaternion().setFromEuler(new Euler(dy, dx, 0, "YXZ")))
-        .normalize(),
-    };
-  const angles = new Euler().setFromQuaternion(p.rotation, "YXZ");
+// Rotate the entire authored shot about world up. This preserves both the
+// ring bank and polar approaches without rebuilding Euler angles each frame.
+export function driftOrbit(p: Pose, b: Body, seconds: number): Pose {
+  const center = new Vector3(...b.center);
+  const yaw = new Quaternion().setFromAxisAngle(
+    up,
+    seconds * lens.orbitRadiansPerSecond,
+  );
+  return {
+    eye: p.eye.clone().sub(center).applyQuaternion(yaw).add(center),
+    rotation: yaw.multiply(p.rotation).normalize(),
+    fov: p.fov,
+  };
+}
+
+// Transport the old horizon to the new sightline, including polar views.
+export function aimFrom(rotation: Quaternion, direction: Vector3) {
+  return new Quaternion()
+    .setFromUnitVectors(forward(rotation), direction.clone().normalize())
+    .multiply(rotation)
+    .normalize();
+}
+// Look straight down the selected world-space normal from a safe radius.
+export function inspectPose(
+  s: System,
+  b: Body,
+  aspect: number,
+  normal: Vector3,
+  rotation: Quaternion,
+): Pose {
+  return {
+    eye: new Vector3(...b.center).addScaledVector(normal, limits(s, b).near),
+    rotation: aimFrom(rotation, normal.clone().negate()),
+    fov: Math.min(
+      maxFov(aspect),
+      hasRings(b) ? lens.ringedInspectFov : lens.inspectFov,
+    ),
+  };
+}
+
+export function turn(
+  p: Pose,
+  dx: number,
+  dy: number,
+  center?: Vector3,
+  frame = new Quaternion(),
+): Pose {
+  // Yaw about the shot's original up axis. Repeated diagonal drags must
+  // preserve the horizon, including deliberately banked portrait shots.
+  const relative = frame.clone().invert().multiply(p.rotation);
+  const angles = new Euler().setFromQuaternion(relative, "YXZ");
   angles.y += dx;
   angles.x = clamp(angles.x + dy, -Math.PI * 0.497, Math.PI * 0.497);
   angles.z = 0;
-  const rotation = new Quaternion().setFromEuler(angles);
-  const eye = center
+  const rotation = frame
     .clone()
-    .addScaledVector(forward(rotation), -center.distanceTo(p.eye));
+    .multiply(new Quaternion().setFromEuler(angles))
+    .normalize();
+  const eye = center
+    ? center
+        .clone()
+        .addScaledVector(forward(rotation), -center.distanceTo(p.eye))
+    : p.eye;
   return { eye, rotation, fov: p.fov };
 }
-export function magnify(s: System, p: Pose, factor: number, b?: Body): Pose {
-  if (!b) return { ...p, fov: clamp(p.fov * factor, 12, 115) };
+export function magnify(
+  s: System,
+  p: Pose,
+  factor: number,
+  b?: Body,
+  aspect = 1,
+): Pose {
+  const cap = maxFov(aspect);
+  const bound = (fov: number) => Math.min(cap, Math.max(lens.minFov, fov));
+  if (!b) return { ...p, fov: bound(angle(slope(p.fov) * factor)) };
   const { near, far } = limits(s, b);
   const center = new Vector3(...b.center),
     offset = p.eye.clone().sub(center);
-  // Dolly down to the safe altitude, then allow optical magnification.
-  const old = offset.length(),
-    equivalent =
-      ((old * Math.tan(MathUtils.degToRad(p.fov / 2))) /
-        Math.tan(MathUtils.degToRad(24))) *
-      factor;
-  const distance = clamp(equivalent, near, far);
-  const fov = clamp(
-    MathUtils.radToDeg(
-      2 * Math.atan((equivalent / distance) * Math.tan(MathUtils.degToRad(24))),
-    ),
-    25,
-    76,
-  );
-  return { ...p, eye: offset.setLength(distance).add(center), fov };
+  // Dolly at the current focal length until a clearance limit is reached.
+  // At either end, continue optically. On reversal undo that optical zoom
+  // before moving again. This avoids jumps when switching from free look.
+  const old = offset.length();
+  const normal = slope(Math.min(lens.orbitFov, cap));
+  const current = slope(p.fov);
+  const desired = current * factor;
+  const optical =
+    factor < 1
+      ? clamp(normal, desired, current)
+      : clamp(normal, current, desired);
+  const distance = clamp((old * desired) / optical, near, far);
+  return {
+    ...p,
+    eye: offset.setLength(distance).add(center),
+    fov: bound(angle((old * desired) / distance)),
+  };
 }
+
 export function sunlightAt(
   eye: Vector3,
   sun: Vector3,
@@ -143,7 +245,7 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     radial = new Vector3(...b.approach).projectOnPlane(vertical).normalize();
     if (radial.lengthSq() < 0.1)
       radial = new Vector3(1, 0, 0).projectOnPlane(vertical).normalize();
-    radial.applyAxisAngle(vertical, seconds * 0.016);
+    radial.applyAxisAngle(vertical, seconds * lens.ringRadiansPerSecond);
     const tangent = vertical.clone().cross(radial);
     direction = radial
       .clone()
@@ -162,7 +264,7 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     const along = sun.clone().cross(side).normalize();
     const angle =
       (b.surface === "ember" ? 0.13 : b.surface === "ice" ? 0.07 : -0.2) +
-      seconds * 0.006;
+      seconds * lens.lowRadiansPerSecond;
     radial = side
       .clone()
       .multiplyScalar(Math.cos(angle))
@@ -191,8 +293,17 @@ export function lowPose(s: System, b: Body, aspect: number, seconds = 0): Pose {
     )
     .multiply(roll);
   return {
-    eye: center.addScaledVector(radial, limits(s, b).near),
+    // Navigation validates the orbit envelope once at construction. The
+    // moving pass only needs the radius, even in systems with many moons.
+    eye: center.addScaledVector(radial, closeRadius(b)),
     rotation,
-    fov: aspect < 0.8 ? 78 : 62,
+    fov: Math.min(
+      maxFov(aspect),
+      MathUtils.lerp(
+        lens.portraitLowFov,
+        lens.lowFov,
+        MathUtils.smoothstep(aspect, 0.5, 1.2),
+      ),
+    ),
   };
 }

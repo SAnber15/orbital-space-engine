@@ -10,10 +10,12 @@ import {
   RGFormat,
   RingGeometry,
   ShaderMaterial,
-  SphereGeometry,
+  MathUtils,
   type Texture,
   Vector3,
 } from "three";
+import { sphereSegments, type SpherePool } from "./geometry.js";
+import { qualitySettings as quality } from "./settings.js";
 import { ringField } from "./ringField.js";
 import { vertex } from "./materials/air.js";
 import { globe, rings, limb } from "./materials/surface.js";
@@ -23,8 +25,8 @@ import { eclipseSources } from "./lighting.js";
 import { solarRadius } from "./skyShaders.js";
 
 // Adjacent Z slices are stored side by side in R and G. The offset must
-// match noiseAt in the surface shader. This costs 128 KiB per body.
-function noiseTexture() {
+// match noiseAt in the surface shader. This costs 128 KiB per engine.
+export function noiseTexture() {
   let seed = 731;
   const data = new Uint8Array(256 * 256 * 2);
   for (let i = 0; i < data.length; i += 2) {
@@ -44,17 +46,18 @@ function noiseTexture() {
   return texture;
 }
 
-// The host owns the shared map cache. Geometry, materials and the local
-// noise lookup belong to this body.
+// The engine owns shared spheres and textures. Each body owns its materials and rings.
 export function createPlanet(
   body: Body,
   maps: Map<string, Texture>,
   sun: Vector3,
   bodies: Body[],
+  pool: SpherePool,
+  grain: Texture,
 ) {
   const p = resolvePlanet(body),
     profile = p.atmosphere;
-  const grain = noiseTexture();
+  let rotationTime = 0;
   const root = new Group(),
     axis = new Group();
   axis.rotation.set(p.inclination, 0, p.tilt, "ZXY");
@@ -84,6 +87,7 @@ export function createPlanet(
     cloudHeight: { value: p.clouds?.height },
     cloudCoverage: { value: p.clouds?.coverage },
     reliefScale: { value: p.relief },
+    saturation: { value: p.saturation },
     tint: { value: new Vector3(...p.tint) },
     grains: { value: grain },
     rayleighDepth: { value: new Vector3(...(profile?.depth ?? [0, 0, 0])) },
@@ -91,11 +95,10 @@ export function createPlanet(
     aerosolDepth: { value: profile?.aerosol ?? 0 },
     spin: { value: p.longitude },
     wind: { value: 0 },
+    detailQuality: { value: 1 },
   };
   const surface = new Mesh(
-    p.relief
-      ? new SphereGeometry(1, 512, 256)
-      : new SphereGeometry(1, 256, 144),
+    pool.get(quality.smallSegments),
     new ShaderMaterial({
       uniforms,
       defines: p.relief ? { ...defines, DISPLACE: 1 } : defines,
@@ -104,9 +107,10 @@ export function createPlanet(
     }),
   );
   axis.add(surface);
+  let air: Mesh | undefined;
   if (profile) {
-    const air = new Mesh(
-      new SphereGeometry(1.05, 144, 88),
+    air = new Mesh(
+      pool.get(quality.smallSegments, 1.05),
       new ShaderMaterial({
         uniforms,
         vertexShader: vertex,
@@ -124,8 +128,9 @@ export function createPlanet(
   }
   const fragments = p.rings?.debris ? ringField(sun) : null;
   if (fragments) axis.add(fragments);
+  let belt: Mesh | undefined;
   if (p.rings) {
-    const belt = new Mesh(
+    belt = new Mesh(
       new RingGeometry(1.17, 1.79, 240).rotateX(-Math.PI / 2),
       new ShaderMaterial({
         uniforms,
@@ -143,23 +148,44 @@ export function createPlanet(
   }
   return {
     root,
-    update(seconds: number, distanceInRadii = 2) {
+    belt,
+    update(
+      seconds: number,
+      spinDelta: number,
+      distanceInRadii: number,
+      radiusPixels: number,
+      scale: number,
+    ) {
+      const segments = sphereSegments(radiusPixels, !!p.relief, scale);
+      surface.geometry = pool.get(segments);
+      if (air)
+        air.geometry = pool.get(
+          Math.min(segments, quality.mediumSegments),
+          1.05,
+        );
+      uniforms.detailQuality.value =
+        MathUtils.smoothstep(
+          radiusPixels,
+          quality.smallRadius,
+          quality.largeRadius,
+        ) * MathUtils.smoothstep(scale, quality.minimumScale, 1);
+      rotationTime += spinDelta;
       if (fragments) {
         fragments.visible = distanceInRadii < 4;
         fragments.rotation.y = seconds * 0.002;
       }
-      uniforms.spin.value = p.longitude + ((seconds * p.spin) % (2 * Math.PI));
+      uniforms.spin.value =
+        p.longitude + ((rotationTime * p.spin) % (2 * Math.PI));
       uniforms.wind.value = seconds * 0.00026;
     },
     dispose() {
       axis.traverse((child) => {
         if (child instanceof Mesh) {
           if (child instanceof InstancedMesh) child.dispose();
-          child.geometry.dispose();
+          if (child !== surface && child !== air) child.geometry.dispose();
           child.material.dispose();
         }
       });
-      grain.dispose();
     },
   };
 }

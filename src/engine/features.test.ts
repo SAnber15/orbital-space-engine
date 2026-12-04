@@ -48,6 +48,7 @@ it("rejects incompatible or mistyped layer settings before loading", () => {
     { clouds: { height: 0.5 } },
     { rings: { debris: 42 } },
     { relief: -1 },
+    { saturation: 2 },
     { tint: [1, 2, NaN] },
     { clounds: true },
   ]) {

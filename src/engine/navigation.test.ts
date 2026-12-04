@@ -1,5 +1,7 @@
 import { expect, it } from "vitest";
-import { Vector3 } from "three";
+import { Euler, MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { cameraSettings } from "./cameraSettings";
+import { resolvePlanet } from "./features";
 import { Navigation } from "./navigation";
 import { clearance, system, validateSystem, type System } from "./system";
 import { forward, limits, sunlightAt } from "./views";
@@ -116,8 +118,7 @@ it("paces transfers and local passes separately without whip pans or abrupt zoom
         n.snap(from);
         n.travel(id, from === id);
         const path = n.trip!.path;
-        expect(path.duration).toBeGreaterThanOrEqual(from === id ? 7 : 13);
-        expect(path.duration).toBeLessThanOrEqual(from === id ? 11 : 20);
+        expect(path.duration).toBe(from === id ? 1.5 : 3);
         const maxFov = Math.max(path.sample(0).fov, path.sample(1).fov);
         let last = path.sample(0);
         for (let i = 1; i <= 360; i++) {
@@ -125,13 +126,14 @@ it("paces transfers and local passes separately without whip pans or abrupt zoom
           const rate =
             (last.rotation.angleTo(pose.rotation) * 360) / path.duration;
           fastestPan = Math.max(fastestPan, rate);
-          expect(pose.fov).toBeLessThanOrEqual(maxFov + 1.3);
+          expect(pose.fov).toBeLessThanOrEqual(maxFov + 1e-8);
           last = pose;
         }
       }
     }
   }
-  expect((fastestPan * 180) / Math.PI).toBeLessThan(38);
+  // Even a near reversal should stay below three degrees per 60 Hz frame.
+  expect(MathUtils.radToDeg(fastestPan) / 60).toBeLessThan(3);
 });
 
 it("eases into orbital drift consistently across different frame steps", () => {
@@ -154,4 +156,199 @@ it("eases into orbital drift consistently across different frame steps", () => {
     expect(a.pose.eye.distanceTo(b.pose.eye)).toBeLessThan(1e-8);
     expect(a.pose.rotation.angleTo(b.pose.rotation)).toBeLessThan(1e-6);
   }
+});
+
+it("uses independent per-instance timing for home, transfers, local moves and stationary turns", () => {
+  const n = new Navigation(system, 1.6, {
+    transferSeconds: 4,
+    localSeconds: 0.8,
+  });
+  n.travel("selene");
+  n.tick(2);
+  expect(n.progress).toBeCloseTo(0.5);
+  n.tick(2);
+  n.travel("selene");
+  expect(n.trip?.path.duration).toBe(0.8);
+  n.skip();
+  n.travel("selene", true);
+  expect(n.trip?.path.duration).toBe(0.8);
+  n.skip();
+  n.travel(null);
+  expect(n.trip?.path.duration).toBe(4);
+  const fresh = new Navigation(system, 1.6, { localSeconds: 1 });
+  fresh.travel("rime");
+  for (let i = 0; i < 179; i++) fresh.tick(1 / 60);
+  expect(fresh.active).toBeNull();
+  fresh.tick(1 / 60);
+  expect(fresh.active).toBe("rime");
+  expect(() => new Navigation(system, 1, { localSeconds: 0 })).toThrow();
+  expect(
+    () => new Navigation(system, 1, { transferSeconds: Infinity }),
+  ).toThrow();
+});
+
+it("centers surface hits at a safe altitude and holds them until another intent", () => {
+  for (const body of system.bodies) {
+    const n = new Navigation(system, 1.6);
+    n.snap(body.id);
+    const center = new Vector3(...body.center);
+    const direction = new Vector3(0, 4, 0);
+    const hit = center.clone().addScaledVector(direction, body.radius / 4);
+    const oldDistance = n.pose.eye.distanceTo(hit);
+    expect(n.inspect(body.id, direction)).toBe(true);
+    expect(n.trip?.inspecting).toBe(true);
+    expect(n.trip?.path.duration).toBe(1.5);
+    direction.setScalar(0);
+    for (let i = 0; i < 120; i++) {
+      n.tick(1 / 80);
+      for (const other of system.bodies)
+        expect(
+          n.pose.eye.distanceTo(new Vector3(...other.center)),
+        ).toBeGreaterThanOrEqual(clearance(other) - 1e-7);
+    }
+    expect(n.inspecting).toBe(true);
+    expect(n.low).toBe(true);
+    expect(n.mode).toBe("look");
+    expect(n.pose.eye.distanceTo(hit)).toBeLessThan(oldDistance);
+    expect(forward(n.pose.rotation).angleTo(hit.sub(n.pose.eye))).toBeLessThan(
+      1e-6,
+    );
+    const inspected = n.pose;
+    expect(n.tick(20)).toBe(false);
+    expect(n.pose).toEqual(inspected);
+    n.travel(body.id);
+    n.tick(0.4);
+    n.cancel();
+    expect(n.pose).toEqual(inspected);
+    expect(n.inspecting).toBe(true);
+    n.travel(body.id);
+    n.skip();
+    expect(n.inspecting).toBe(false);
+    expect(n.low).toBe(false);
+    expect(n.mode).toBe("orbit");
+  }
+});
+
+it("routes inspection through cancellation, busy rejection, skip and reduced motion", () => {
+  const n = new Navigation(system, 1);
+  const hit = new Vector3(0.7, 0.4, 0.3);
+  const start = n.pose;
+  expect(n.inspect("missing", hit)).toBe(false);
+  expect(n.inspect("aster", new Vector3())).toBe(false);
+  expect(n.inspect("aster", new Vector3(NaN, 0, 1))).toBe(false);
+  expect(n.inspect("aster", hit)).toBe(true);
+  expect(n.trip?.path.duration).toBe(3);
+  expect(n.inspect("halo", hit)).toBe(false);
+  n.tick(1);
+  n.cancel();
+  expect(n.pose).toEqual(start);
+  expect(n.inspecting).toBe(false);
+  n.inspect("aster", hit);
+  n.skip();
+  const arrival = n.pose;
+  n.snap(null);
+  n.inspect("aster", hit);
+  n.tick(0.5);
+  n.setReduced(true);
+  expect(n.pose).toEqual(arrival);
+  n.snap(null);
+  expect(n.inspect("aster", hit)).toBe(true);
+  expect(n.trip).toBeNull();
+  expect(n.pose).toEqual(arrival);
+  expect(n.inspecting).toBe(true);
+});
+
+it("bounds both lens axes and keeps the authored horizon after a closed sequence of drags", () => {
+  for (const aspect of [390 / 844, 1.6, 32 / 9]) {
+    const n = new Navigation(system, aspect);
+    n.setReduced(true);
+    for (const [id, low] of [
+      [null, false],
+      ["aster", true],
+      ["halo", false],
+    ] as const) {
+      n.snap(id, low);
+      const start = n.pose.rotation.clone();
+      for (const [dx, dy] of [
+        [0.9, 0],
+        [0, 0.7],
+        [-0.9, 0],
+        [0, -0.7],
+      ]) {
+        n.rotate(dx, dy);
+        n.tick(0);
+      }
+      expect(start.angleTo(n.pose.rotation)).toBeLessThan(1e-6);
+      n.zoom(15);
+      n.tick(0);
+      const width =
+        2 * Math.atan(aspect * Math.tan(MathUtils.degToRad(n.pose.fov / 2)));
+      expect(n.pose.fov).toBeLessThanOrEqual(
+        cameraSettings.maxVerticalFov + 1e-8,
+      );
+      expect(MathUtils.radToDeg(width)).toBeLessThanOrEqual(
+        cameraSettings.maxHorizontalFov + 1e-8,
+      );
+      n.zoom(-30);
+      n.tick(0);
+      expect(n.pose.fov).toBeCloseTo(cameraSettings.minFov);
+    }
+  }
+});
+
+it("refits portrait rings smoothly, including when the viewport changes mid-flight", () => {
+  const aspect = 390 / 844;
+  const n = new Navigation(system, 1.6);
+  n.travel("halo");
+  n.tick(1);
+  const before = n.pose;
+  n.resize(aspect);
+  expect(n.pose).toEqual(before);
+  const end = n.trip!.path.sample(1);
+  n.tick(2);
+  expect(n.pose).toEqual(end);
+  n.tick(cameraSettings.reframeSeconds / 2);
+  expect(n.pose.eye.equals(end.eye)).toBe(false);
+  const midway = n.pose.eye.clone();
+  n.tick(cameraSettings.reframeSeconds / 2);
+  expect(n.pose.eye.equals(midway)).toBe(false);
+  const camera = new PerspectiveCamera(n.pose.fov, aspect, 0.01, 4000);
+  camera.position.copy(n.pose.eye);
+  camera.quaternion.copy(n.pose.rotation);
+  camera.updateMatrixWorld();
+  const b = n.body!;
+  const { inclination, tilt } = resolvePlanet(b);
+  for (let i = 0; i < 360; i++) {
+    const a = MathUtils.degToRad(i);
+    const rim = new Vector3(Math.cos(a), 0, Math.sin(a))
+      .multiplyScalar(1.79 * b.radius)
+      .applyEuler(new Euler(inclination, 0, tilt, "ZXY"))
+      .add(new Vector3(...b.center))
+      .project(camera);
+    expect(Math.abs(rim.x)).toBeLessThan(0.92);
+    expect(Math.abs(rim.y)).toBeLessThan(0.92);
+  }
+  const frame = n.pose.rotation.clone();
+  n.tick(0.02);
+  expect(n.pose.rotation.angleTo(frame)).toBeLessThan(0.001);
+});
+
+it("damps simultaneous drag and zoom consistently across frame rates", () => {
+  const coarse = new Navigation(system, 1.6);
+  const fine = new Navigation(system, 1.6);
+  for (const n of [coarse, fine]) {
+    n.snap("aster");
+    n.rotate(0.4, -0.32);
+    n.zoom(-1.3);
+  }
+  const start = coarse.pose;
+  coarse.tick(0.05);
+  const halfway = coarse.pose;
+  expect(start.rotation.angleTo(halfway.rotation)).toBeGreaterThan(0);
+  coarse.tick(0.45);
+  expect(halfway.rotation.angleTo(coarse.pose.rotation)).toBeGreaterThan(0);
+  for (let i = 0; i < 30; i++) fine.tick(1 / 60);
+  expect(coarse.pose.eye.distanceTo(fine.pose.eye)).toBeLessThan(1e-8);
+  expect(coarse.pose.rotation.angleTo(fine.pose.rotation)).toBeLessThan(1e-6);
+  expect(coarse.pose.fov).toBeCloseTo(fine.pose.fov, 7);
 });

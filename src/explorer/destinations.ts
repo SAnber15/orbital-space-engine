@@ -10,7 +10,9 @@ export const system =
 export const bodies = new Map(system.bodies.map((b) => [b.id, b]));
 export const thumbnail = (id: string) => {
   const b = bodies.get(id)!;
-  return b.maps?.thumbnail ?? "/art/" + b.surface + "-thumb.webp";
+  return (
+    b.thumbnail ?? b.maps?.thumbnail ?? "/art/" + b.surface + "-thumb.webp"
+  );
 };
 export const nameOf = (id: Target) => (id ? bodies.get(id)!.name : system.name);
 export const read = (): Target => {

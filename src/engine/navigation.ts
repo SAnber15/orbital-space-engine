@@ -1,13 +1,21 @@
-import { Vector3 } from "three";
+import { MathUtils, Quaternion, Vector3 } from "three";
+import {
+  cameraSettings,
+  resolveTravelSettings,
+  type TravelSettings,
+} from "./cameraSettings.js";
 import { planFlight, type Pose } from "./flight.js";
 import { clearance, type System, type Body } from "./system.js";
 import {
-  facing,
+  aimFrom,
+  driftOrbit,
   lowPose,
   forward,
   homePose,
+  inspectPose,
   limits,
   magnify,
+  maxFov,
   orbitPose,
   turn,
 } from "./views.js";
@@ -16,8 +24,10 @@ export type Target = string | null;
 export type Mode = "look" | "orbit";
 type Trip = {
   low: boolean;
+  inspecting: boolean;
   target: Target;
   source: Pose;
+  aspect: number;
   path: ReturnType<typeof planFlight>;
   elapsed: number;
 };
@@ -30,18 +40,24 @@ export class Navigation {
   trip: Trip | null = null;
   reduced = false;
   low = false;
+  inspecting = false;
   private passTime = 0;
   private driftWarmup = 0;
   private dx = 0;
   private dy = 0;
   private zoomDelta = 0;
   private drift = true;
+  private frame = new Quaternion();
+  private framing: { from: Pose; to: Pose; elapsed: number } | null = null;
+  private readonly timing: TravelSettings;
   private readonly byId: Map<string, Body>;
   private readonly obstacles;
   constructor(
     readonly system: System,
     private aspect: number,
+    timing: Partial<TravelSettings> = {},
   ) {
+    this.timing = resolveTravelSettings(timing);
     this.byId = new Map(system.bodies.map((b) => [b.id, b]));
     this.obstacles = system.bodies.map((b) => ({
       center: new Vector3(...b.center),
@@ -57,139 +73,242 @@ export class Navigation {
     return this.trip ? this.trip.elapsed / this.trip.path.duration : 1;
   }
   private end(id: Target, low = false) {
-    const b = id === null ? undefined : this.byId.get(id);
-    if (id !== null && !b) throw Error("Unknown body " + id);
-    if (b && low) return lowPose(this.system, b, this.aspect, this.passTime);
-    return b
-      ? orbitPose(this.system, b, this.aspect)
-      : homePose(this.system, this.aspect);
+    if (id === null) return homePose(this.system, this.aspect);
+    const b = this.byId.get(id);
+    if (!b) throw Error("Unknown body " + id);
+    return low
+      ? lowPose(this.system, b, this.aspect)
+      : orbitPose(this.system, b, this.aspect);
   }
   private stopInput() {
     this.dx = this.dy = this.zoomDelta = 0;
   }
-  resize(aspect: number) {
-    this.aspect = aspect;
-    if (!this.trip && this.drift) this.pose = this.end(this.active, this.low);
+  private align(to: Pose) {
+    this.framing = null;
+    if (
+      this.reduced ||
+      cameraSettings.reframeSeconds <= 0 ||
+      (this.pose.eye.equals(to.eye) &&
+        this.pose.rotation.equals(to.rotation) &&
+        this.pose.fov === to.fov)
+    )
+      this.pose = to;
+    else this.framing = { from: this.pose, to, elapsed: 0 };
   }
-  snap(id: Target, low = false) {
+  // Only untouched views are recomposed. Preserve the viewer's bearing,
+  // the elapsed low pass and any deliberately selected surface point.
+  private refit() {
+    if (!this.drift) {
+      const pose = this.framing?.to ?? this.pose;
+      this.align({ ...pose, fov: Math.min(pose.fov, maxFov(this.aspect)) });
+    } else if (!this.body) this.align(homePose(this.system, this.aspect));
+    else if (this.low)
+      this.align(lowPose(this.system, this.body, this.aspect, this.passTime));
+    else
+      this.align(
+        driftOrbit(
+          orbitPose(this.system, this.body, this.aspect),
+          this.body,
+          this.passTime,
+        ),
+      );
+  }
+  resize(aspect: number) {
+    if (aspect === this.aspect || !(aspect > 0) || !Number.isFinite(aspect))
+      return;
+    this.aspect = aspect;
+    // Keep an active shot continuous. Refit its final pose on arrival.
+    if (!this.trip) this.refit();
+  }
+  private settle(id: Target, low: boolean, inspecting: boolean, pose: Pose) {
     this.low = low && id !== null;
+    this.inspecting = inspecting;
     this.passTime = 0;
     this.driftWarmup = 0;
-    this.pose = this.end(id, this.low);
+    this.pose = pose;
     this.active = id;
     this.mode = id && !this.low ? "orbit" : "look";
     this.trip = null;
-    this.drift = true;
+    this.framing = null;
+    this.frame.copy(pose.rotation);
+    this.drift = !inspecting;
     this.stopInput();
   }
-  travel(target: Target, low = false) {
-    if (this.trip) return false;
+  snap(id: Target, low = false) {
+    this.settle(id, low, false, this.end(id, low));
+  }
+  private depart(
+    target: Target,
+    low: boolean,
+    inspecting: boolean,
+    end: Pose,
+    focus: Vector3,
+  ) {
     if (this.reduced) {
-      this.snap(target, low);
+      this.settle(target, low, inspecting, end);
       return true;
     }
-    const end =
-      target && low
-        ? lowPose(this.system, this.byId.get(target)!, this.aspect)
-        : this.end(target);
-    const focus = target
-      ? new Vector3(...this.byId.get(target)!.center)
-      : end.eye.clone().addScaledVector(forward(end.rotation), 1000);
     this.stopInput();
     this.trip = {
       low,
+      inspecting,
       target,
       source: this.pose,
+      aspect: this.aspect,
       path: planFlight(
         this.pose,
         end,
         focus,
         this.obstacles,
         target !== null && target === this.active,
+        this.timing,
       ),
       elapsed: 0,
     };
     return true;
   }
+  travel(target: Target, low = false) {
+    if (this.trip) return false;
+    const end = this.end(target, low);
+    const focus = target
+      ? new Vector3(...this.byId.get(target)!.center)
+      : end.eye.clone().addScaledVector(forward(end.rotation), 1000);
+    return this.depart(target, low, false, end, focus);
+  }
+  /** Inspect the outward world-space direction from a body center to a hit. */
+  inspect(id: string, direction: Vector3) {
+    const body = this.byId.get(id);
+    const length = direction.length();
+    if (this.trip || !body || !Number.isFinite(length) || length === 0)
+      return false;
+    const normal = direction.clone().divideScalar(length);
+    const end = inspectPose(
+      this.system,
+      body,
+      this.aspect,
+      normal,
+      this.pose.rotation,
+    );
+    const focus = new Vector3(...body.center).addScaledVector(
+      normal,
+      body.radius,
+    );
+    return this.depart(id, true, true, end, focus);
+  }
   cancel() {
-    if (this.trip) {
-      this.pose = this.trip.source;
-      this.trip = null;
-    }
+    const trip = this.trip;
+    if (!trip) return;
+    this.pose = trip.source;
+    this.trip = null;
+    if (trip.aspect !== this.aspect) this.refit();
   }
   skip() {
-    if (this.trip) this.snap(this.trip.target, this.trip.low);
+    const trip = this.trip;
+    if (!trip) return;
+    this.settle(trip.target, trip.low, trip.inspecting, trip.path.sample(1));
+    if (trip.aspect !== this.aspect) this.refit();
   }
   setReduced(value: boolean) {
     this.reduced = value;
     if (value) {
       this.skip();
+      if (this.framing) this.pose = this.framing.to;
+      this.framing = null;
       this.stopInput();
     }
   }
   setMode(mode: Mode) {
     if (!this.body || this.trip || this.mode === mode) return;
     this.stopInput();
+    this.framing = null;
     this.drift = false;
     this.mode = mode;
+    this.frame.copy(this.pose.rotation);
     if (mode === "orbit") {
       const center = new Vector3(...this.body.center);
-      this.pose = {
-        ...this.pose,
-        rotation: facing(center.sub(this.pose.eye)),
-      };
+      const rotation = aimFrom(this.pose.rotation, center.sub(this.pose.eye));
+      this.frame.copy(rotation);
+      this.align({ ...this.pose, rotation });
     }
+  }
+  private takeControl() {
+    if (this.framing) {
+      // An orbit turn needs the centered pivot even if a mode change is
+      // interrupted. A free look can continue from any intermediate pose.
+      if (this.mode === "orbit") this.pose = this.framing.to;
+      this.framing = null;
+      this.frame.copy(this.pose.rotation);
+    }
+    if (this.drift) this.frame.copy(this.pose.rotation);
+    this.drift = false;
   }
   rotate(dx: number, dy: number) {
     if (!this.trip) {
+      this.takeControl();
       this.dx += dx;
       this.dy += dy;
-      this.drift = false;
     }
   }
   zoom(logFactor: number) {
     if (!this.trip) {
-      this.zoomDelta += logFactor;
-      this.drift = false;
+      this.takeControl();
+      this.zoomDelta = MathUtils.clamp(this.zoomDelta + logFactor, -20, 20);
     }
   }
   tick(dt: number) {
     if (this.trip) {
       const t = this.trip;
       t.elapsed += dt;
-      if (this.progress >= 1) this.skip();
+      if (t.elapsed >= t.path.duration * (1 - 1e-12)) this.skip();
       else this.pose = t.path.sample(this.progress);
       return true;
     }
+    if (this.framing) {
+      const shot = this.framing;
+      shot.elapsed += dt;
+      const t = MathUtils.smoothstep(
+        shot.elapsed,
+        0,
+        cameraSettings.reframeSeconds,
+      );
+      this.pose = {
+        eye: shot.from.eye.clone().lerp(shot.to.eye, t),
+        rotation: shot.from.rotation.clone().slerp(shot.to.rotation, t),
+        fov: MathUtils.lerp(shot.from.fov, shot.to.fov, t),
+      };
+      if (t === 1) this.framing = null;
+      return true;
+    }
     const b = this.mode === "orbit" ? this.body : undefined;
-    const center = b ? new Vector3(...b.center) : undefined;
     const moving =
       Math.abs(this.dx) + Math.abs(this.dy) + Math.abs(this.zoomDelta) > 1e-6;
     if (!moving) {
       if (this.reduced || !this.drift || !this.body) return false;
       // A stopped approach should pick up orbital drift without a cut in
       // velocity. Integrate a short linear ramp independently of frame rate.
-      const ramp = 0.65;
+      const ramp = cameraSettings.driftWarmupSeconds;
       const before = Math.max(0, ramp - this.driftWarmup);
       this.driftWarmup += dt;
       const after = Math.max(0, ramp - this.driftWarmup);
-      const elapsed = dt - (before * before - after * after) / (2 * ramp);
-      if (this.low) {
-        this.passTime += elapsed;
-        this.pose = lowPose(this.system, this.body, this.aspect, this.passTime);
-      } else if (center) {
-        this.pose = turn(this.pose, elapsed * 0.012, 0, center);
-      } else return false;
+      const elapsed =
+        ramp > 0 ? dt - (before * before - after * after) / (2 * ramp) : dt;
+      this.passTime += elapsed;
+      this.pose = this.low
+        ? lowPose(this.system, this.body, this.aspect, this.passTime)
+        : driftOrbit(this.pose, this.body, elapsed);
       return true;
     }
-    const alpha = this.reduced ? 1 : 1 - Math.exp(-18 * dt);
+    const alpha = this.reduced
+      ? 1
+      : 1 - Math.exp(-cameraSettings.inputResponse * dt);
     if (this.dx || this.dy) {
       const sign = b ? -1 : 1;
       this.pose = turn(
         this.pose,
         this.dx * alpha * sign,
         this.dy * alpha * sign,
-        center,
+        b ? new Vector3(...b.center) : undefined,
+        this.frame,
       );
     }
     if (this.zoomDelta)
@@ -198,6 +317,7 @@ export class Navigation {
         this.pose,
         Math.exp(this.zoomDelta * alpha),
         b,
+        this.aspect,
       );
     this.dx *= 1 - alpha;
     this.dy *= 1 - alpha;

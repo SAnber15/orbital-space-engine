@@ -18,6 +18,7 @@ export type PlanetFeatures = {
   rings?: Layer<Rings>;
   relief?: number;
   tint?: Triple;
+  saturation?: number;
   tilt?: number;
   inclination?: number;
   spin?: number;
@@ -90,6 +91,7 @@ export function resolvePlanet(b: Body) {
     clouds,
     rings,
     relief: f.relief ?? (gas ? 0 : 1),
+    saturation: f.saturation ?? 1,
     tint: f.tint ?? ([1, 1, 1] as Triple),
     tilt: f.tilt ?? p.tilt,
     inclination: f.inclination ?? (gas ? 0.46 : 0.2),
@@ -120,6 +122,7 @@ export function validateFeatures(b: Body) {
       "rings",
       "relief",
       "tint",
+      "saturation",
       "tilt",
       "inclination",
       "spin",
@@ -146,6 +149,7 @@ export function validateFeatures(b: Body) {
   const url = (v: string) => typeof v === "string" && !!v.trim();
   if (
     !rgb(x.tint) ||
+    !range(x.saturation, 0, 1) ||
     !range(x.relief, 0, 2) ||
     ![x.tilt, x.inclination, x.spin, x.longitude].every(Number.isFinite)
   )

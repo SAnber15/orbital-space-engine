@@ -1,6 +1,7 @@
 // Keep labels and hit coordinates in CSS pixels. Only the 3D drawing buffer
 // changes when the browser repeatedly misses its frame budget. A single
 // expensive shader compilation or tab switch should not soften the image.
+import { qualitySettings as q } from "./settings.js";
 export class RenderScale {
   private total = 0;
   private samples = 0;
@@ -14,15 +15,16 @@ export class RenderScale {
     // Two very slow frames justify dropping detail for the remaining shot.
     this.slowOpeningFrames =
       opening && seconds > 0.1 ? this.slowOpeningFrames + 1 : 0;
-    if (this.slowOpeningFrames >= 2) this.value = 0.5;
+    if (this.slowOpeningFrames >= 2) this.value = q.minimumScale;
     this.total += Math.min(seconds, 0.15);
-    if (++this.samples < 12) return this.value;
+    if (++this.samples < q.sampleFrames) return this.value;
     const mean = this.total / this.samples;
     this.total = this.samples = 0;
-    if (mean > 0.046) this.value = Math.max(0.5, this.value - 0.25);
-    this.fastWindows = mean < 0.023 ? this.fastWindows + 1 : 0;
-    if (this.fastWindows >= 15) {
-      this.value = Math.min(1, this.value + 0.25);
+    if (mean > q.slowFrameSeconds)
+      this.value = Math.max(q.minimumScale, this.value - q.scaleStep);
+    this.fastWindows = mean < q.fastFrameSeconds ? this.fastWindows + 1 : 0;
+    if (this.fastWindows >= q.recoveryWindows) {
+      this.value = Math.min(1, this.value + q.scaleStep);
       this.fastWindows = 0;
     }
     return this.value;

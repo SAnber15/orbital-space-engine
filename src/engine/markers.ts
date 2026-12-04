@@ -1,3 +1,4 @@
+import { nearestSurface } from "./picking.js";
 // Project candidate labels and hide ones blocked by a nearer globe.
 // Coordinates are CSS pixels, independent of the drawing resolution.
 import {
@@ -40,18 +41,7 @@ export function projectMarkers(
       new Vector2((x / width) * 2 - 1, 1 - (y / height) * 2),
       camera,
     );
-    let closest = Infinity,
-      visible = "";
-    for (const other of roots) {
-      const offset = temp.copy(other.position).sub(eye);
-      const z = offset.dot(ray.ray.direction);
-      const d = other.scale.x ** 2 - (offset.lengthSq() - z * z);
-      if (z > 0 && d >= 0 && z - Math.sqrt(d) < closest) {
-        closest = z - Math.sqrt(d);
-        visible = other.name;
-      }
-    }
-    if (visible !== root.name) continue;
+    if (nearestSurface(ray.ray, roots)?.id !== root.name) continue;
     // Place a label just above the limb whenever there is room.
     // The surface itself remains selectable independently of labels.
     const apparent =

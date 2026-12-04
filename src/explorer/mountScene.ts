@@ -26,6 +26,7 @@ export async function mountScene({
   setProgress,
   commit,
   go,
+  inspect,
   fail,
   onReady,
   onInteract,
@@ -42,6 +43,7 @@ export async function mountScene({
   setProgress: (fraction: number) => void;
   commit: (id: Target) => void;
   go: (id: Target) => void;
+  inspect: (x: number, y: number) => void;
   fail: (error: unknown) => void;
   onReady: () => void;
   onInteract: () => void;
@@ -97,6 +99,7 @@ export async function mountScene({
       e.invalidate();
       onInteract();
     },
+    inspect,
   );
   const release = () => {
     resize.disconnect();

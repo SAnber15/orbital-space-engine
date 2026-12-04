@@ -35,11 +35,25 @@ export const vertex = /* glsl */ `
   }
 `;
 
+// Shared by the disk, limb and rings. The renderer sends one quality weight
+// per body (0 for the cheapest pass, 1 for all close-range samples).
 export const film = /* glsl */ `
   varying vec3 point, viewRay, lightRay;
+  uniform float detailQuality;
   const vec3 sunlight = vec3(1., .95, .86);
   #if BLOCKERS > 0
     uniform vec4 blockers[BLOCKERS];
+    // Fraction of the finite solar disk visible past a circular occluder.
+    // Work in apparent solar radii. Only partial eclipses need the lens area.
+    float visibleDisk(float d,float radius) {
+      if(d>=1.+radius) return 1.;
+      if(d<=abs(1.-radius)) return max(0.,1.-radius*radius);
+      float x=(d*d+1.-radius*radius)/(2.*d);
+      float y=sqrt(max(0.,1.-x*x));
+      float lens=acos(clamp(x,-1.,1.))
+                +radius*radius*acos(clamp((d-x)/radius,-1.,1.))-d*y;
+      return clamp(1.-lens/3.14159265,0.,1.);
+    }
   #endif
   float unobscured(vec3 p) {
     float f=1.;
@@ -47,10 +61,9 @@ export const film = /* glsl */ `
       for(int i=0;i<BLOCKERS;i++){
         vec3 d=blockers[i].xyz-p;
         float z=dot(d,lightRay);
+        if(z<=0.) continue;
         float penumbra=max(.00001,z*SUN_RADIUS);
-        float edge=length(cross(d,lightRay))-blockers[i].w;
-        float coverage=min(1.,pow(blockers[i].w/penumbra,2.));
-        if(z>0.)f*=1.-coverage*(1.-smoothstep(-penumbra,penumbra,edge));
+        f*=visibleDisk(length(cross(d,lightRay))/penumbra,blockers[i].w/penumbra);
       }
     #endif
     return f;
@@ -76,25 +89,30 @@ const scattering = /* glsl */ `
   uniform float scaleHeight, aerosolDepth;
   const float top = 1.05;
 
-  // Approximate the outgoing column of an exponential spherical atmosphere.
-  // Far below the horizon the planet itself blocks the incident ray.
-  float column(float mu) {
-    return 1. / (.5*mu + sqrt(.25*mu*mu + .64*scaleHeight));
+  // Molecular air extends above the denser low aerosol layer. Use the same
+  // scale heights on the sunlight path and on the path back to the lens.
+  const float aerosolHeightRatio=.34;
+  vec2 column(float mu,vec2 heights) {
+    return 1. / (.5*mu + sqrt(.25*mu*mu + .64*heights));
   }
   vec3 solarTransmission(float altitude, float mu) {
-    float tangentHeight = altitude - .5*min(mu,0.)*min(mu,0.);
-    float visible = smoothstep(-.002, .001, tangentHeight);
-    float depth = exp(-altitude/scaleHeight) * column(abs(mu));
+    float radius=1.+altitude;
+    float horizon=-sqrt(max(0.,1.-1./(radius*radius)));
+    float visible=smoothstep(-SUN_RADIUS,SUN_RADIUS,mu-horizon);
+    if(visible<=0.) return vec3(0.);
+    vec2 heights=scaleHeight*vec2(1.,aerosolHeightRatio);
+    vec2 depth=exp(-altitude/heights)*column(abs(mu),heights);
     if (mu < 0.) {
-      depth = 2.*exp(-max(0.,tangentHeight)/scaleHeight)*column(0.) - depth;
+      float tangentHeight=radius*sqrt(max(0.,1.-mu*mu))-1.;
+      depth=2.*exp(-max(0.,tangentHeight)/heights)*column(0.,heights)-depth;
     }
-    return visible * exp(-(rayleighDepth+aerosolDepth)*depth);
+    return visible*exp(-rayleighDepth*depth.x-aerosolDepth*depth.y);
   }
-  // Concentrate samples around the lowest altitude on each ray. That is
-  // the midpoint for an unobstructed chord and the endpoint over ground.
-  float sampleDistance(float t, bool chord) {
-    float centered=2.*t-1.;
-    return chord ? .5+.5*centered*abs(centered) : 1.-(1.-t)*(1.-t);
+  // Number samples outward from the densest point. As quality changes, a
+  // partial interval appears at the thin outer edge, keeping sunrise steady.
+  float sampleDistance(float offset, bool chord) {
+    float t=clamp(offset,-1.,1.);
+    return chord ? .5+.5*t*abs(t) : 1.-t*t;
   }
   vec3 atmosphere(vec3 start, vec3 inward, float distanceToEnd, bool chord, out vec3 transmission) {
     float angle = dot(inward,lightRay);
@@ -103,23 +121,29 @@ const scattering = /* glsl */ `
     float miePhase = .39 / pow(max(.048,1.61-1.56*angle),1.5);
     vec3 sum = vec3(0.);
     transmission = vec3(1.);
-    const int steps = 8;
-    for(int i=0;i<steps;i++) {
-      float a = sampleDistance(float(i)/float(steps),chord);
-      float b = sampleDistance(float(i+1)/float(steps),chord);
+    vec3 sky=rayleighDepth/max(.015,max(rayleighDepth.r,max(rayleighDepth.g,rayleighDepth.b)));
+    float samples=mix(8.,12.,detailQuality)*(chord ? .5 : 1.);
+    float center=ceil(samples);
+    int steps=int(center)*(chord ? 2 : 1);
+    for(int i=0;i<12;i++) {
+      if(i>=steps) break;
+      float a = sampleDistance((float(i)-center)/samples,chord);
+      float b = sampleDistance((float(i+1)-center)/samples,chord);
       float t = (a+b)*.5;
       float ds = distanceToEnd*(b-a);
       vec3 samplePoint = start + inward*(distanceToEnd*t);
       float r = length(samplePoint);
       float h = max(0.,r-1.);
       float mu = dot(samplePoint,lightRay)/r;
-      vec3 sun = solarTransmission(h,mu);
+      vec3 sun = solarTransmission(h,mu)*unobscured(samplePoint);
       vec3 molecular = rayleighDepth*exp(-h/scaleHeight)/scaleHeight;
-      float mist = aerosolDepth*exp(-h/(scaleHeight*.34))/(scaleHeight*.34);
+      float mistHeight=scaleHeight*aerosolHeightRatio;
+      float mist=aerosolDepth*exp(-h/mistHeight)/mistHeight;
       vec3 extinction = molecular + mist;
       vec3 through = exp(-extinction*ds);
-      // Weak diffuse skylight softens the twilight boundary.
-      vec3 diffuse = vec3(.04,.12,.23)*smoothstep(-.25,.16,mu);
+      // Approximate skylight scattered back into shadow. Its colour follows
+      // the body's air profile, including the dusty red and icy atmospheres.
+      vec3 diffuse=(.024+.18*sky)*smoothstep(-.22,.12,mu);
       vec3 source = (rayPhase*molecular + miePhase*mist)*sunlight*sun + diffuse*molecular;
       sum += transmission*(1.-through)*source/max(extinction,vec3(1.e-7));
       transmission *= through;
@@ -143,9 +167,9 @@ export const limbMain = /* glsl */ `
     float opacity = 1.-dot(through,vec3(.22,.62,.16));
     #ifdef CLOUDS
       vec4 cloud=weatherLimb(closest,towardEye,lightRay);
-      glow=glow*(1.-.30*cloud.a)+cloud.rgb*sqrt(through);
+      glow=glow*(1.-.30*cloud.a)+cloud.rgb*sqrt(through)*mix(.05,1.,unobscured(closest));
       opacity=1.-(1.-opacity)*(1.-cloud.a);
     #endif
-    gl_FragColor = vec4(display(glow*mix(.05,1.,unobscured(closest))),opacity);
+    gl_FragColor = vec4(display(glow),opacity);
   }
 `;

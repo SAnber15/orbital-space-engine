@@ -20,3 +20,36 @@ export const openingDefaults = {
   allowSkip: true,
   playOnEveryVisit: true,
 };
+
+// Public settings entry. Camera math and its tuning live together.
+export {
+  cameraSettings,
+  travelSettings,
+  type TravelSettings,
+} from "./cameraSettings.js";
+
+export const inputSettings = {
+  doubleTapMs: 300,
+  doubleTapPixels: 24,
+  dragThresholdPixels: 5,
+  orbitSensitivity: 2.8,
+  lookSensitivity: 1.22,
+};
+
+// Screen radii are in drawing-buffer pixels. Detail fades with both
+// projected size and measured frame time, independently of CSS controls.
+export const qualitySettings = {
+  smallRadius: 64,
+  largeRadius: 210,
+  smallSegments: 48,
+  mediumSegments: 128,
+  closeBudgetSegments: 192,
+  largeSegments: 256,
+  reliefSegments: 512,
+  slowFrameSeconds: 0.046,
+  fastFrameSeconds: 0.023,
+  sampleFrames: 12,
+  recoveryWindows: 15,
+  minimumScale: 0.5,
+  scaleStep: 0.25,
+};

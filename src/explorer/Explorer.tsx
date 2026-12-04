@@ -14,7 +14,9 @@ import {
 import { preference, mountScene } from "./mountScene";
 import { Controls } from "./Controls";
 import type { Target, Mode } from "../engine/navigation";
-import { Opening, shouldOpen, opening as openingSettings } from "./Opening";
+import { Opening, shouldOpen } from "./Opening";
+import { DestinationList } from "./DestinationList";
+import { drawOpeningScene } from "./openingScene";
 import { Icon } from "../Icon";
 
 type Status = "loading" | "ready" | "simple" | "failed";
@@ -29,7 +31,9 @@ export function Explorer() {
   const [active, setActive] = useState<Target>(read);
   const [travel, setTravel] = useState<{ target: Target } | null>(null);
   const [mode, setMode] = useState<Mode>(active ? "orbit" : "look");
-  const [low, setLow] = useState(false);
+  const [view, setView] = useState<"wide" | "low" | "inspect">("wide");
+  const low = view !== "wide";
+  const [notice, setNotice] = useState("");
   const [labels, setLabels] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [hint, setHint] = useState(true);
@@ -42,29 +46,7 @@ export function Explorer() {
     engine = useRef<SpaceEngine | null>(null);
   const slowDraw = useRef(false);
   const expand = useCallback((progress: number) => {
-    const e = engine.current;
-    if (!e) return;
-    const el = e.canvas;
-    // Choose once per shot. On very slow graphics paths, expanding the
-    // already drawn frame avoids blocking Skip with repeated GPU work.
-    el.dataset.expansion ??= slowDraw.current ? "composite" : "scene";
-    if (el.dataset.expansion === "scene")
-      e.setExpansion(progress, openingSettings);
-    else if (progress < 1) {
-      const scale = 1 - (1 - progress) ** 3;
-      const edge = Math.max(0, (progress - 0.68) / 0.32);
-      el.style.transform = "scale(" + scale + ")";
-      el.style.maskImage =
-        "radial-gradient(ellipse closest-side, black " +
-        (51 + 95 * edge) +
-        "%, transparent " +
-        (100 + 98 * edge) +
-        "%)";
-    } else {
-      el.style.transform = "";
-      el.style.maskImage = "";
-    }
-    if (progress === 1) delete el.dataset.expansion;
+    drawOpeningScene(engine.current, slowDraw.current, progress);
   }, []);
   const markers = useRef(new Map<string, HTMLButtonElement>()),
     distances = useRef(new Map<string, HTMLElement>());
@@ -81,10 +63,35 @@ export function Explorer() {
     setActive(id);
     if (!modal.current?.open) canvas.current?.focus({ preventScroll: true });
     setTravel(null);
-    setLow(engine.current?.nav.low ?? false);
+    setView(
+      engine.current?.nav.inspecting
+        ? "inspect"
+        : engine.current?.nav.low
+          ? "low"
+          : "wide",
+    );
     setMode(engine.current?.nav.mode ?? (id ? "orbit" : "look"));
     setHint(false);
   }, []);
+  const inspect = useCallback((x: number, y: number) => {
+    const e = engine.current;
+    if (!e || e.nav.trip) return;
+    const hit = e.surfaceAt(x, y);
+    if (!hit) {
+      setNotice("Aim at a planet or moon to inspect its surface.");
+      return;
+    }
+    if (e.inspect(hit.id, hit.direction)) {
+      setNotice("");
+      setHint(false);
+      setTravel({ target: hit.id });
+    }
+  }, []);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const close = useCallback(() => setDialog(null), []);
   const go = useCallback(
     (id: Target) => {
@@ -98,7 +105,7 @@ export function Explorer() {
       if (e.nav.trip) return;
       if (e.nav.active === id) {
         e.snap(id);
-        setLow(false);
+        setView("wide");
         setMode(id ? "orbit" : "look");
         return;
       }
@@ -132,7 +139,7 @@ export function Explorer() {
       setTravel({ target: active });
   }
   function switchView(next: Status) {
-    setLow(false);
+    setView("wide");
     setMode(active ? "orbit" : "look");
     close();
     setTravel(null);
@@ -158,7 +165,7 @@ export function Explorer() {
     function restore() {
       const id = read();
       engine.current?.snap(id);
-      setLow(false);
+      setView("wide");
       setTravel(null);
       setActive(id);
       setMode(id ? "orbit" : "look");
@@ -193,6 +200,7 @@ export function Explorer() {
       setProgress,
       commit,
       go,
+      inspect,
       fail,
       onReady: () => setStatus("ready"),
       onInteract: () => setHint(false),
@@ -207,7 +215,7 @@ export function Explorer() {
       abort.abort();
       release?.();
     };
-  }, [mount, attempt, commit, go, close]);
+  }, [mount, attempt, commit, go, inspect, close]);
   // Hold the first frame under the opening. Keep resize and hash changes
   // visible without running the full planetary simulation behind a black sky.
   useEffect(() => {
@@ -251,7 +259,10 @@ export function Explorer() {
       else if (k === "home") home();
       else if (k === "s" && travel) engine.current?.skip();
       else if (k === "o" && ready) toggleMode();
-      else if (nav && !travel) {
+      else if (k === "i" && ready && !travel) {
+        const box = canvas.current!.getBoundingClientRect();
+        inspect(box.left + box.width / 2, box.top + box.height / 2);
+      } else if (nav && !travel) {
         const step = e.shiftKey ? 0.24 : 0.075;
         if (k === "arrowleft") nav.rotate(step, 0);
         else if (k === "arrowright") nav.rotate(-step, 0);
@@ -267,46 +278,36 @@ export function Explorer() {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [dialog, hidden, travel, ready, simple, home, cancel, toggleMode]);
+  }, [
+    dialog,
+    hidden,
+    travel,
+    ready,
+    simple,
+    home,
+    cancel,
+    toggleMode,
+    inspect,
+  ]);
   const zoom = (v: number) => {
     engine.current?.nav.zoom(v);
     engine.current?.invalidate();
     setHint(false);
   };
-  const choices = system.bodies.map((b) => (
-    <button
-      key={b.id}
-      className="choice"
-      onClick={() => go(b.id)}
-      aria-label={
-        active === b.id && ready ? b.name + " Recenter" : "Visit " + b.name
-      }
-      aria-current={active === b.id ? "location" : undefined}
-    >
-      <img src={thumbnail(b.id)} alt="" />
-      <span>
-        {b.name}
-        {ready && (
-          <small
-            ref={(el) => {
-              if (el) distances.current.set(b.id, el);
-              else distances.current.delete(b.id);
-            }}
-          />
-        )}
-      </span>
-      {active === b.id && ready ? (
-        <small>Recenter</small>
-      ) : (
-        <Glyph name="arrow" />
-      )}
-    </button>
-  ));
+  const choices = (
+    <DestinationList
+      active={active}
+      ready={ready}
+      go={go}
+      distances={distances}
+    />
+  );
+  const parentId = active ? bodies.get(active)?.parentId : undefined;
   return (
     <main
       className={"explorer" + (hidden ? " quiet" : "")}
       data-state={showingOpening ? "opening" : status}
-      data-view={low ? "low" : mode}
+      data-view={low ? view : mode}
       data-location={active ?? "home"}
       data-flight={travel ? (travel.target ?? "home") : undefined}
     >
@@ -317,7 +318,7 @@ export function Explorer() {
           inert={!ready}
           tabIndex={0}
           role="img"
-          aria-label="Space view. Drag or use arrow keys to look around. Press D for destinations."
+          aria-label="Space view. Drag or use arrow keys to look around. Press D for destinations. Double-click or double-tap a surface to inspect it, or press I to inspect the center."
         />
       )}
       {ready &&
@@ -330,7 +331,7 @@ export function Explorer() {
             <button
               key={b.id}
               hidden
-              className="target"
+              className={b.parentId ? "target moon" : "target"}
               aria-label={"Fly to " + b.name}
               ref={(el) => {
                 if (el) markers.current.set(b.id, el);
@@ -447,6 +448,11 @@ export function Explorer() {
         </section>
       )}
       {ready && !hidden && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+      {ready && !hidden && (
         <footer>
           {travel ? (
             <div className="transit">
@@ -469,23 +475,29 @@ export function Explorer() {
             <>
               <div className="readout">
                 <small>
-                  {active
-                    ? low
-                      ? hasRings(bodies.get(active)!)
-                        ? "Ring pass"
-                        : "Low orbit"
-                      : mode === "orbit"
-                        ? "In orbit"
-                        : "Free look"
-                    : "System view"}
+                  {view === "inspect"
+                    ? "Surface inspection"
+                    : active
+                      ? low
+                        ? hasRings(bodies.get(active)!)
+                          ? "Ring pass"
+                          : "Low orbit"
+                        : mode === "orbit"
+                          ? "In orbit"
+                          : "Free look"
+                      : "System view"}
                 </small>
                 <h1 aria-live="polite">{nameOf(active)}</h1>
+                {parentId && <span>Moon of {nameOf(parentId)}</span>}
                 {active && <span ref={altitude} />}
               </div>
               {hint && !active && (
                 <div className="hint">
                   Drag to look around <b>·</b> <span>Scroll</span>
                   <em>Pinch</em> to zoom
+                  <br />
+                  <span>Double-click</span>
+                  <em>Double-tap</em> a surface to inspect
                 </div>
               )}
               <div className="tools">
