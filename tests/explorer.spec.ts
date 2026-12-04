@@ -385,3 +385,31 @@ test("Home can pull back, orbit and reset while free look keeps orbital distance
   await p.keyboard.press("-");
   await expect(altitude).not.toHaveText(wide);
 });
+
+test("edge bearings show range, become ordinary labels in view and share navigation", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.setViewportSize({ width: 1120, height: 700 });
+  await ready(p);
+  const lyra = btn(p, "Fly to Lyra");
+  await expect(lyra).toHaveClass(/edge/);
+  await expect(lyra.locator("small")).toHaveText(/km$/);
+  for (let i = 0; i < 9; i++) await p.keyboard.press("Shift+ArrowLeft");
+  await expect(lyra).toBeVisible();
+  await expect(lyra).not.toHaveClass(/edge/);
+  await expect(lyra.locator("small")).toBeHidden();
+  await btn(p, "Home").click();
+  await expect(lyra).toHaveClass(/edge/);
+  await p.keyboard.press("l");
+  await expect(lyra).toHaveCount(0);
+  await p.keyboard.press("l");
+  await lyra.click();
+  await at(p, "lyra");
+  await btn(p, "Look around").click();
+  for (let i = 0; i < 8; i++) await p.keyboard.press("Shift+ArrowRight");
+  const recenter = btn(p, "Recenter Lyra");
+  await expect(recenter).toHaveClass(/edge/);
+  await recenter.click();
+  await expect(p.locator("main")).toHaveAttribute("data-view", "orbit");
+});

@@ -736,3 +736,62 @@ dd {
   text-align: center;
   pointer-events: none;
 }
+
+.target .bearing,
+.target small,
+.target.edge i {
+  display: none;
+}
+.target.edge {
+  width: 112px;
+  height: 46px;
+  padding: 0 8px;
+  justify-content: space-between;
+  gap: 5px;
+  border-radius: 12px;
+  background: linear-gradient(110deg, #0b111baf, #070d16a8);
+  border: 1px solid #c7e4ff26;
+  color: #e6f3ff;
+  filter: none;
+}
+.target.edge:not(.west) {
+  flex-direction: row-reverse;
+}
+.target.edge .bearing {
+  display: block;
+  width: 19px;
+  height: 19px;
+  transform: rotate(var(--bearing));
+  fill: none;
+  stroke: #b9def6;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.target.edge span {
+  position: static;
+  flex: 1;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.target.edge:not(.west) span {
+  text-align: right;
+}
+.target.edge small {
+  display: block;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: #c2d1df;
+  font-weight: 400;
+}
+.target.edge:hover,
+.target.edge:focus-visible {
+  background: #152838ec;
+  border-color: #a4e3ff99;
+}

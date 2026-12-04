@@ -11,6 +11,7 @@ import {
   Vector3,
   WebGLRenderer,
   type Group,
+  type Mesh,
   type Texture,
 } from "three";
 import { drawExpansion, type ExpansionOptions } from "./expansion.js";
@@ -24,7 +25,14 @@ import { sunlightAt } from "./views.js";
 import { RenderScale } from "./resolution.js";
 import { solarRadius } from "./skyShaders.js";
 
-export type Marker = { x: number; y: number; visible: boolean; km: number };
+export type Marker = {
+  x: number;
+  y: number;
+  visible: boolean;
+  km: number;
+  /** Outside the viewport only, in radians clockwise from screen right. */
+  bearing?: number;
+};
 export type Frame = {
   markers: Map<string, Marker>;
   progress: number;
@@ -48,6 +56,7 @@ export class SpaceEngine {
   private renderer: WebGLRenderer;
   private sky: ReturnType<typeof createSky>;
   private planets = new Map<Group, ReturnType<typeof createPlanet>>();
+  private belts = new Map<Group, Mesh>();
   private spheres = new SpherePool();
   private grain = noiseTexture();
   private sun: Vector3;
@@ -132,6 +141,7 @@ export class SpaceEngine {
         root.position.set(...b.center);
         root.scale.setScalar(b.radius);
         this.planets.set(root, planet);
+        if (planet.belt) this.belts.set(root, planet.belt);
         this.scene.add(root);
         this.frame.markers.set(b.id, { x: 0, y: 0, visible: false, km: 0 });
       }
@@ -297,6 +307,7 @@ export class SpaceEngine {
       this.width,
       this.height,
       this.ray,
+      this.belts,
     );
     const target = this.nav.trip?.target;
     this.frame.progress = this.nav.progress;

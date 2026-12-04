@@ -3,6 +3,7 @@
 import type { RefObject } from "react";
 import type { SpaceEngine, Frame } from "../engine/engine";
 import type { Target } from "../engine/navigation";
+import { placeLabel, placeEdge, type Box } from "./markerLayout";
 import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
@@ -49,17 +50,52 @@ export async function mountScene({
   onInteract: () => void;
 }) {
   const draw = (f: Frame) => {
+    const width = el.clientWidth,
+      height = el.clientHeight;
+    const occupied: Box[] = [];
+    if (markers.current.size) {
+      for (const control of el.parentElement!.querySelectorAll(
+        "header button,.tools,.readout,.hint,.zoom",
+      )) {
+        const rect = control.getBoundingClientRect();
+        if (rect.width) occupied.push(rect);
+      }
+    }
+    // Give visible objects their labels first. Then fit arrows into the
+    // remaining perimeter, keeping the controls and gesture area clear.
+    for (const [id, m] of f.markers) {
+      text(distances.current.get(id), km(m.km));
+      const label = markers.current.get(id);
+      if (!label || m.bearing !== undefined) continue;
+      const pos =
+        m.visible &&
+        id !== engine.current?.nav.active &&
+        placeLabel(m.x, m.y, width, height, occupied);
+      label.hidden = !pos;
+      label.classList.remove("edge");
+      label.removeAttribute("aria-description");
+      if (pos) {
+        label.style.left = pos.x + "px";
+        label.style.top = pos.y + "px";
+        label.classList.toggle("west", pos.west);
+      }
+    }
     for (const [id, m] of f.markers) {
       const label = markers.current.get(id);
-      if (label) {
-        label.hidden = !m.visible;
-        if (m.visible) {
-          label.style.left = m.x + "px";
-          label.style.top = m.y + "px";
-          label.classList.toggle("west", m.x > el.clientWidth * 0.7);
-        }
-      }
-      text(distances.current.get(id), km(m.km));
+      if (!label || m.bearing === undefined) continue;
+      const pos = placeEdge(m.bearing, width, height, occupied);
+      label.hidden = !pos;
+      if (!pos) continue;
+      label.classList.add("edge");
+      label.classList.toggle("west", Math.cos(m.bearing) < 0);
+      label.style.left = pos.x + "px";
+      label.style.top = pos.y + "px";
+      label.style.setProperty("--bearing", m.bearing + "rad");
+      const distance = km(m.km);
+      text(label.querySelector("small"), distance);
+      const description = "Outside view, " + distance + " to surface";
+      if (label.getAttribute("aria-description") !== description)
+        label.setAttribute("aria-description", description);
     }
     text(altitude.current, km(f.altitudeKm) + " altitude");
     text(

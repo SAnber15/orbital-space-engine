@@ -329,24 +329,29 @@ export function Explorer() {
         labels &&
         !travel &&
         !hidden &&
-        system.bodies
-          .filter((b) => b.id !== active)
-          .map((b) => (
-            <button
-              key={b.id}
-              hidden
-              className={b.parentId ? "target moon" : "target"}
-              aria-label={"Fly to " + b.name}
-              ref={(el) => {
-                if (el) markers.current.set(b.id, el);
-                else markers.current.delete(b.id);
-              }}
-              onClick={() => go(b.id)}
-            >
-              <i />
-              <span>{b.name}</span>
-            </button>
-          ))}
+        system.bodies.map((b) => (
+          <button
+            key={b.id}
+            hidden
+            className={b.parentId ? "target moon" : "target"}
+            data-body={b.id}
+            aria-label={(active === b.id ? "Recenter " : "Fly to ") + b.name}
+            ref={(el) => {
+              if (el) markers.current.set(b.id, el);
+              else markers.current.delete(b.id);
+            }}
+            onClick={() => go(b.id)}
+          >
+            <i />
+            <svg className="bearing" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12h15m-6-6 6 6-6 6" />
+            </svg>
+            <span>
+              {b.name}
+              <small />
+            </span>
+          </button>
+        ))}
       {!hidden && (ready || simple) && (
         <header>
           <button
