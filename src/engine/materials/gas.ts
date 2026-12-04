@@ -9,7 +9,16 @@ export const gas = /* glsl */ `
     float plume=grain(q,56.)+.47*grain(q,151.)+.19*grain(q,330.);
     shear.y+=.008*plume;
     float wisps=grain(shear,410.)+.53*grain(shear,1370.)+.32*grain(shear,3600.);
-    if(detailQuality>0.) wisps+=.19*detailQuality*grain(shear,7100.);
+    // Wind drags thin bright streamers off larger eddies. Bend them at
+    // two different scales, then light their tops above the darker deck.
+    float crest=0.;
+    if(detailQuality>0.) {
+      shear.y+=.00051*wisps;
+      float filament=grain(shear,7100.)+.54*grain(shear,16400.);
+      wisps+=.26*detailQuality*filament;
+      float ribbon=grain(shear*vec3(.27,1.,.27),1830.);
+      crest=detailQuality*(smoothstep(.01,.37,ribbon+.36*filament+.28*wisps)-.17);
+    }
     // A long-lived anticyclone deflects the surrounding jets. Wind its
     // cloud bands more tightly near the eye, fading into the ambient flow.
     vec2 center=vec2(-.083,.603);
@@ -30,8 +39,8 @@ export const gas = /* glsl */ `
     vec3 ochre=vec3(.46,.165,.065)*(.9+.14*arc+.38*wisps+.18*plume);
     base=mix(base,ochre,.69*(1.-smoothstep(.42,.88,edge)));
     base+=vec3(.12,.099,.068)*(1.-smoothstep(.0,.17,abs(edge-.83)));
-    base*=1.+.21*wisps;
-    vec3 normal=perturb(n,n,.000085*(plume+.4*wisps+.18*storm));
+    base*=1.+.29*wisps+.22*crest;
+    vec3 normal=perturb(n,n,.000085*(plume+.4*wisps+.18*storm+.16*crest));
     float diffuse=.70*max(0.,dot(n,l))+.30*max(0.,dot(normal,l));
     return base*(fill+direct*pow(diffuse,.78));
   }
