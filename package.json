@@ -13,10 +13,11 @@
     "build:engine": "tsc -p tsconfig.engine.json && node scripts/package-engine.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src tests playwright.config.ts",
+    "lint": "eslint src examples tests playwright.config.ts",
     "test": "vitest run src",
     "test:engine": "npm run build:engine && node scripts/check-engine.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm test && npm run build && npm run build:engine && node scripts/flight-review.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -34,5 +35,10 @@
     "typescript-eslint": "^8",
     "vite": "^8.4.1",
     "vitest": "^4"
+  },
+  "description": "Browser-based planetary rendering and cinematic camera travel with TypeScript, Three.js and WebGL 2.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SAnber15/orbital-space-engine.git"
   }
 }

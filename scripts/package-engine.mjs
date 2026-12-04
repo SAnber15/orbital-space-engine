@@ -1,11 +1,13 @@
 // Finish the local ESM build produced by tsconfig.engine.json. No registry,
-// remote assets, React host or portfolio dependencies are needed.
+// remote assets or React dependencies are needed.
 import { cp, readFile, writeFile } from "node:fs/promises";
 const root = JSON.parse(await readFile("package.json", "utf8"));
 const manifest = {
   name: "orbital-space-engine",
   version: root.version,
   private: true,
+  description: root.description,
+  repository: root.repository,
   type: "module",
   exports: {
     ".": { types: "./index.d.ts", import: "./index.js" },
