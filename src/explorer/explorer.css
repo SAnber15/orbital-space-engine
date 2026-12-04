@@ -737,7 +737,7 @@ dd {
 .target small {
   display: none;
 }
-.target.edge small {
+.target:is(.edge, .obstructed) small {
   display: block;
   position: absolute;
   top: calc(50% + 10px);
@@ -749,7 +749,7 @@ dd {
   color: #d2dfeb;
   font-weight: 400;
 }
-.target.edge.west small {
+.target:is(.edge, .obstructed).west small {
   left: auto;
   right: 3px;
 }
@@ -762,4 +762,33 @@ dd {
   text-shadow:
     0 1px 4px black,
     0 0 12px #6fcaff;
+}
+
+.marker-icon path {
+  stroke-dasharray: 6 0;
+}
+.target.obstructed .marker-icon path {
+  stroke-dasharray: 3.4 2.6;
+}
+.explorer:not([data-reduced]) .marker-icon path {
+  transition: stroke-dasharray 160ms ease;
+}
+
+/* A narrow strip beside a blocking globe may only fit a vertical label. */
+.target[data-stack] span {
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.target[data-stack="above"] span {
+  bottom: calc(50% + 15px);
+}
+.target[data-stack="below"] span {
+  top: calc(50% + 15px);
+}
+.target.obstructed[data-stack] small {
+  position: static;
+  margin-top: 2px;
 }

@@ -27,6 +27,10 @@ export function Controls({
         <dd>D</dd>
         <dt>Orbit / free look</dt>
         <dd>O</dd>
+        <dt>Solid arrow</dt>
+        <dd>Label outside view</dd>
+        <dt>Dashed arrow</dt>
+        <dd>Behind another world</dd>
         <dt>Object labels</dt>
         <dd>L</dd>
         <dt>Cancel / skip flight</dt>

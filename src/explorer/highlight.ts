@@ -11,6 +11,7 @@ export function bindHighlight(
   const root = canvas.parentElement!;
   let pointer: { x: number; y: number; target: Element } | undefined;
   let lit: HTMLElement | undefined;
+  let readout: HTMLElement | null = null;
 
   function refresh() {
     const enabled =
@@ -30,18 +31,19 @@ export function bindHighlight(
           : null);
       if (pointer && target === canvas) {
         id = engine.pick(pointer.x, pointer.y);
-        // Labels can still be hidden until the first frame is laid out.
-        // Resolve by id so a resting pointer lights them on first paint.
-        if (id)
-          label =
-            id === engine.nav.active
-              ? (root.querySelector<HTMLElement>(".readout h1[data-body]") ??
-                undefined)
-              : markers.get(id);
       } else if (target?.isConnected) {
-        label = target.closest<HTMLElement>("[data-body]") ?? undefined;
-        id = label?.dataset.body ?? null;
+        id = target.closest<HTMLElement>("[data-body]")?.dataset.body ?? null;
       }
+      if (id) label = markers.get(id);
+    }
+    const heading =
+      id && id === engine.nav.active
+        ? root.querySelector<HTMLElement>(".readout h1[data-body]")
+        : null;
+    if (heading !== readout) {
+      readout?.classList.remove("lit");
+      heading?.classList.add("lit");
+      readout = heading;
     }
     if (lit !== label) {
       lit?.classList.remove("lit");

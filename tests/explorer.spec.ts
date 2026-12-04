@@ -568,3 +568,70 @@ test("the marker retraces an interrupted morph and respects reduced motion", asy
   expect(closed).toEqual(circle);
   expect(instant).toEqual(circle);
 });
+
+test("a hidden world stays selectable at the blocking limb and the full-screen edge", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.setViewportSize({ width: 1120, height: 700 });
+  await ready(p, "/#/world/selene");
+  const aster = p.locator('button[data-body="aster"]');
+  await expect(aster).not.toHaveClass(/obstructed/);
+  await p.keyboard.press("Shift+ArrowLeft");
+  await expect(aster).toHaveClass(/obstructed/);
+  await expect(aster).not.toHaveClass(/edge/);
+  await expect(aster).toHaveAttribute("title", "Behind Selene");
+  await expect(aster).toHaveAccessibleDescription(/Behind Selene/);
+  await expect(aster.locator("small")).toHaveText(/km$/);
+  await expect(aster.locator("path")).toHaveCSS(
+    "stroke-dasharray",
+    /3\.4.*2\.6/,
+  );
+  // Selene is centered and spans 80% of the shorter viewport axis.
+  const bounds = await aster.boundingBox();
+  expect(
+    Math.hypot(bounds!.x + 23 - 560, bounds!.y + 23 - 350),
+  ).toBeGreaterThan(280);
+  await p.keyboard.press("Shift+ArrowRight");
+  await expect(aster).not.toHaveClass(/obstructed/);
+  await expect(aster.locator("small")).toBeHidden();
+  await p.keyboard.press("Shift+ArrowLeft");
+  for (let i = 0; i < 15; i++) await p.keyboard.press("=");
+  await expect(aster).toHaveClass(/obstructed/);
+  await expect(aster).toHaveClass(/edge/);
+  await aster.press("Enter");
+  await at(p, "aster");
+});
+
+test("crowded touch labels clear the foreground and still fly to a hidden world", async ({
+  browser,
+}) => {
+  const p = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+  });
+  try {
+    await ready(p, "/#/world/rime");
+    for (let i = 0; i < 3; i++) await p.keyboard.press("Shift+ArrowLeft");
+    const blocked = p.locator(".target.obstructed");
+    await expect(blocked).toHaveCount(3);
+    await expect(p.locator(".target:visible")).toHaveCount(6);
+    // Rime fills 80% of the short axis. Check the actual name, range and
+    // icon bounds rather than the invisible padding of the touch button.
+    for (const node of await blocked.locator("span,small,svg").all()) {
+      const r = (await node.boundingBox())!;
+      const dx = Math.max(0, r.x - 160, 160 - r.x - r.width);
+      const dy = Math.max(0, r.y - 284, 284 - r.y - r.height);
+      expect(Math.hypot(dx, dy)).toBeGreaterThan(128);
+    }
+    await p.locator('button[data-body="ember"]').tap();
+    await at(p, "ember");
+    await expect(p.locator('button[data-body="ember"]')).not.toHaveClass(
+      /obstructed/,
+    );
+  } finally {
+    await p.close();
+  }
+});

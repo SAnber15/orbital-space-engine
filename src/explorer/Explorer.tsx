@@ -306,6 +306,7 @@ export function Explorer() {
   return (
     <main
       className={"explorer" + (hidden ? " quiet" : "")}
+      data-reduced={reduced || undefined}
       data-state={showingOpening ? "opening" : status}
       data-view={low ? view : mode}
       data-location={active ?? "home"}
@@ -342,7 +343,7 @@ export function Explorer() {
               viewBox="-8 -8 16 16"
               aria-hidden="true"
             >
-              <path />
+              <path pathLength="42" />
               <circle fill="white" stroke="none" />
             </svg>
             <span>

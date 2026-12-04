@@ -3,26 +3,12 @@
 import type { RefObject } from "react";
 import type { SpaceEngine, Frame } from "../engine/engine";
 import type { Target } from "../engine/navigation";
-import { placeLabel, placeEdge, type Box } from "./markerLayout";
-import { updateMarkerIcon } from "./markerIcon";
+import { drawLabels, km } from "./markerLabels";
 import { bindHighlight } from "./highlight";
 import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
 import { opening as openingSettings } from "./Opening";
 
-const directions = [
-  "right",
-  "up and right",
-  "up",
-  "up and left",
-  "left",
-  "down and left",
-  "down",
-  "down and right",
-];
-const direction = (bearing: number) =>
-  directions[(8 - Math.round((bearing * 4) / Math.PI)) % 8];
-const km = (n: number) => Math.round(n).toLocaleString("en-US") + " km";
 export const preference = () => matchMedia("(prefers-reduced-motion: reduce)");
 const text = (el: HTMLElement | null | undefined, s: string) => {
   if (el && el.textContent !== s) el.textContent = s;
@@ -67,63 +53,15 @@ export async function mountScene({
     refreshHighlight();
     const width = el.clientWidth,
       height = el.clientHeight;
-    const now = performance.now();
-    const occupied: Box[] = [];
-    if (markers.current.size) {
-      for (const control of el.parentElement!.querySelectorAll(
-        "header button,.tools,.readout,.hint,.zoom",
-      )) {
-        const rect = control.getBoundingClientRect();
-        if (rect.width) occupied.push(rect);
-      }
-    }
-    // Place in-view names first. Keep each button mounted across the
-    // boundary so its icon, focus and click target travel together.
     for (const [id, m] of f.markers) text(distances.current.get(id), km(m.km));
-    for (const edge of [false, true]) {
-      for (const [id, m] of f.markers) {
-        const label = markers.current.get(id);
-        if (!label || (m.bearing !== undefined) !== edge) continue;
-        const pos = edge
-          ? placeEdge(m.x, m.y, width, height, occupied)
-          : m.visible &&
-            id !== engine.current?.nav.active &&
-            placeLabel(m.x, m.y, width, height, occupied);
-        if (!pos) {
-          label.hidden = true;
-          continue;
-        }
-        // Only ease the handoff. A permanent CSS position transition
-        // would leave the marker trailing its planet throughout a drag.
-        if (
-          !label.hidden &&
-          label.classList.contains("edge") !== edge &&
-          !e.nav.reduced
-        ) {
-          const dx = parseFloat(label.style.left) - pos.x;
-          const dy = parseFloat(label.style.top) - pos.y;
-          label.animate(
-            [{ translate: dx + "px " + dy + "px" }, { translate: "0 0" }],
-            { duration: 160, easing: "ease-out" },
-          );
-        }
-        updateMarkerIcon(label, m.bearing, now, e.nav.reduced);
-        label.hidden = false;
-        label.classList.toggle("edge", edge);
-        label.classList.toggle("west", pos.west);
-        label.style.left = pos.x + "px";
-        label.style.top = pos.y + "px";
-        if (m.bearing === undefined) {
-          label.removeAttribute("aria-description");
-          continue;
-        }
-        text(label.querySelector("small"), km(m.km));
-        const description =
-          "Distance to surface. Outside view, " + direction(m.bearing) + ".";
-        if (label.getAttribute("aria-description") !== description)
-          label.setAttribute("aria-description", description);
-      }
-    }
+    drawLabels(
+      el.parentElement!,
+      markers.current,
+      f.markers,
+      width,
+      height,
+      e.nav.reduced,
+    );
     text(altitude.current, km(f.altitudeKm) + " altitude");
     text(
       remaining.current,
