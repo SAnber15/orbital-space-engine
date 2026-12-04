@@ -12,6 +12,7 @@ import {
   lowPose,
   forward,
   homePose,
+  homeAnchor,
   inspectPose,
   limits,
   magnify,
@@ -41,6 +42,8 @@ export class Navigation {
   reduced = false;
   low = false;
   inspecting = false;
+  readonly homeBody: Body | undefined;
+  private zoomTrack?: Pose;
   private passTime = 0;
   private driftWarmup = 0;
   private dx = 0;
@@ -64,10 +67,14 @@ export class Navigation {
       radius: clearance(b),
     }));
     for (const b of system.bodies) limits(system, b);
+    this.homeBody = homeAnchor(system);
     this.pose = homePose(system, aspect);
   }
   get body() {
     return this.active ? this.byId.get(this.active) : undefined;
+  }
+  get pivot() {
+    return this.body ?? this.homeBody;
   }
   get progress() {
     return this.trip ? this.trip.elapsed / this.trip.path.duration : 1;
@@ -121,6 +128,7 @@ export class Navigation {
     if (!this.trip) this.refit();
   }
   private settle(id: Target, low: boolean, inspecting: boolean, pose: Pose) {
+    this.zoomTrack = undefined;
     this.low = low && id !== null;
     this.inspecting = inspecting;
     this.passTime = 0;
@@ -218,14 +226,16 @@ export class Navigation {
     }
   }
   setMode(mode: Mode) {
-    if (!this.body || this.trip || this.mode === mode) return;
+    const pivot = this.pivot;
+    if (!pivot || this.trip || this.mode === mode) return;
+    this.zoomTrack = undefined;
     this.stopInput();
     this.framing = null;
     this.drift = false;
     this.mode = mode;
     this.frame.copy(this.pose.rotation);
     if (mode === "orbit") {
-      const center = new Vector3(...this.body.center);
+      const center = new Vector3(...pivot.center);
       const rotation = aimFrom(this.pose.rotation, center.sub(this.pose.eye));
       this.frame.copy(rotation);
       this.align({ ...this.pose, rotation });
@@ -240,6 +250,8 @@ export class Navigation {
       this.frame.copy(this.pose.rotation);
     }
     if (this.drift) this.frame.copy(this.pose.rotation);
+    if (this.mode === "look" && (!this.active || this.low))
+      this.zoomTrack ??= this.pose;
     this.drift = false;
   }
   rotate(dx: number, dy: number) {
@@ -279,7 +291,7 @@ export class Navigation {
       if (t === 1) this.framing = null;
       return true;
     }
-    const b = this.mode === "orbit" ? this.body : undefined;
+    const b = this.mode === "orbit" ? this.pivot : undefined;
     const moving =
       Math.abs(this.dx) + Math.abs(this.dy) + Math.abs(this.zoomDelta) > 1e-6;
     if (!moving) {
@@ -316,8 +328,9 @@ export class Navigation {
         this.system,
         this.pose,
         Math.exp(this.zoomDelta * alpha),
-        b,
+        this.pivot,
         this.aspect,
+        this.zoomTrack,
       );
     this.dx *= 1 - alpha;
     this.dy *= 1 - alpha;

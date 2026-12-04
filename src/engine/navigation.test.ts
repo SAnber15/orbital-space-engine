@@ -352,3 +352,65 @@ it("damps simultaneous drag and zoom consistently across frame rates", () => {
   expect(coarse.pose.rotation.angleTo(fine.pose.rotation)).toBeLessThan(1e-6);
   expect(coarse.pose.fov).toBeCloseTo(fine.pose.fov, 7);
 });
+
+it("keeps Home exact and pulls back along the opening sightline, even after looking around", () => {
+  for (const aspect of [1.6, 390 / 844]) {
+    const n = new Navigation(system, aspect);
+    n.setReduced(true);
+    const start = n.pose;
+    expect(n.pivot?.id).toBe("aster");
+    n.rotate(0.2, 0.05);
+    n.tick(0);
+    const bearing = n.pose.rotation.clone();
+    n.zoom(1.1);
+    n.tick(0);
+    expect(n.pose.eye.distanceTo(start.eye)).toBeGreaterThan(10);
+    expect(n.pose.rotation.angleTo(bearing)).toBeLessThan(1e-6);
+    expect(n.active).toBeNull();
+    n.zoom(-1.1);
+    n.tick(0);
+    expect(n.pose.eye.distanceTo(start.eye)).toBeLessThan(1e-8);
+    expect(n.pose.fov).toBeCloseTo(start.fov);
+    n.setMode("orbit");
+    n.rotate(0.25, 0);
+    n.tick(0);
+    expect(n.pose.eye.distanceTo(start.eye)).toBeGreaterThan(1);
+    n.snap(null);
+    expect(n.pose).toEqual(start);
+  }
+});
+
+it("gives Home, look, low passes and inspection the full safe orbit zoom range", () => {
+  for (const aspect of [1.6, 390 / 844]) {
+    const n = new Navigation(system, aspect);
+    n.setReduced(true);
+    const check = () => {
+      const body = n.pivot!,
+        center = new Vector3(...body.center);
+      const { near, far } = limits(system, body);
+      n.zoom(20);
+      n.tick(0);
+      expect(n.pose.eye.distanceTo(center)).toBeCloseTo(far);
+      n.zoom(-20);
+      n.tick(0);
+      expect(n.pose.eye.distanceTo(center)).toBeCloseTo(near);
+    };
+    check();
+    for (const body of system.bodies) {
+      n.snap(body.id);
+      n.setMode("look");
+      n.rotate(0.8, 0.22);
+      n.tick(0);
+      check();
+      n.snap(body.id, true);
+      check();
+      n.inspect(body.id, new Vector3(1, 0, 0));
+      check();
+    }
+  }
+  const distant = new Navigation({ ...system, home: [2000, 0, 0] }, 1.6);
+  expect(distant.pivot).toBeUndefined();
+  distant.zoom(1);
+  distant.tick(1);
+  expect(distant.pose.eye.toArray()).toEqual([2000, 0, 0]);
+});

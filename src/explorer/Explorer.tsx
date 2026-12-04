@@ -34,6 +34,7 @@ export function Explorer() {
   const [view, setView] = useState<"wide" | "low" | "inspect">("wide");
   const low = view !== "wide";
   const [notice, setNotice] = useState("");
+  const [hasHomeOrbit, setHasHomeOrbit] = useState(false);
   const [labels, setLabels] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [hint, setHint] = useState(true);
@@ -128,7 +129,7 @@ export function Explorer() {
   }, [commit, go]);
   const toggleMode = useCallback(() => {
     const e = engine.current;
-    if (!e || !e.nav.active || e.nav.trip || e.nav.low) return;
+    if (!e || !e.nav.pivot || e.nav.trip || e.nav.low) return;
     e.nav.setMode(e.nav.mode === "orbit" ? "look" : "orbit");
     e.invalidate();
     setMode(e.nav.mode);
@@ -202,7 +203,10 @@ export function Explorer() {
       go,
       inspect,
       fail,
-      onReady: () => setStatus("ready"),
+      onReady: () => {
+        setHasHomeOrbit(!!engine.current?.nav.homeBody);
+        setStatus("ready");
+      },
       onInteract: () => setHint(false),
     })
       .then((cleanup) => {
@@ -510,7 +514,7 @@ export function Explorer() {
                         : "Low orbit"}
                   </button>
                 )}
-                {active && !low && (
+                {(active || hasHomeOrbit) && !low && (
                   <button onClick={toggleMode}>
                     {mode === "orbit" ? "Look around" : "Orbit planet"}
                   </button>

@@ -354,3 +354,34 @@ test("a host can tune both clocks and inspect the exact off-center direction it 
   expect(result.error).toBeLessThan(1e-6);
   expect(result.held).toBeLessThan(1e-6);
 });
+
+test("Home can pull back, orbit and reset while free look keeps orbital distance controls", async ({
+  page: p,
+}) => {
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await ready(p);
+  const range = async () => {
+    await btn(p, "Destinations").click();
+    const text = await btn(p, "Visit Aster").getAttribute("aria-describedby");
+    const row = p.locator('[id="' + text + '"] small').last();
+    await expect(row).toHaveText(/km$/);
+    const distance = await row.innerText();
+    await btn(p, "Close").click();
+    return distance;
+  };
+  const start = await range();
+  for (let i = 0; i < 12; i++) await p.keyboard.press("-");
+  expect(await range()).not.toBe(start);
+  await btn(p, "Orbit planet").click();
+  await p.keyboard.press("ArrowLeft");
+  await btn(p, "Look around").click();
+  await btn(p, "Home").click();
+  expect(await range()).toBe(start);
+  await visit(p, "Aster");
+  await at(p, "aster");
+  const altitude = p.getByText(/km altitude/);
+  const wide = await altitude.innerText();
+  await btn(p, "Look around").click();
+  await p.keyboard.press("-");
+  await expect(altitude).not.toHaveText(wide);
+});

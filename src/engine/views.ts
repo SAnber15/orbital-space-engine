@@ -65,6 +65,24 @@ export function limits(s: System, b: Body) {
   if (far <= near) throw Error("No inspection clearance for " + b.id);
   return { near, far };
 }
+// Home is still its own destination. Borrow the nearest safe orbit for
+// camera controls only. A distant overview can keep its optical zoom.
+export function homeAnchor(s: System) {
+  const eye = new Vector3(...s.home);
+  let closest = Infinity,
+    anchor: Body | undefined;
+  for (const b of s.bodies) {
+    const distance = eye.distanceTo(new Vector3(...b.center));
+    const { near, far } = limits(s, b);
+    const altitude = distance - b.radius;
+    if (distance >= near && distance <= far && altitude < closest) {
+      anchor = b;
+      closest = altitude;
+    }
+  }
+  return anchor;
+}
+
 export function orbitPose(s: System, b: Body, aspect: number): Pose {
   const { near, far } = limits(s, b);
   const direction = new Vector3(...b.approach).normalize();
@@ -181,6 +199,7 @@ export function magnify(
   factor: number,
   b?: Body,
   aspect = 1,
+  track?: Pose,
 ): Pose {
   const cap = maxFov(aspect);
   const bound = (fov: number) => Math.min(cap, Math.max(lens.minFov, fov));
@@ -192,7 +211,7 @@ export function magnify(
   // At either end, continue optically. On reversal undo that optical zoom
   // before moving again. This avoids jumps when switching from free look.
   const old = offset.length();
-  const normal = slope(Math.min(lens.orbitFov, cap));
+  const normal = slope(Math.min(track?.fov ?? lens.orbitFov, cap));
   const current = slope(p.fov);
   const desired = current * factor;
   const optical =
@@ -200,9 +219,25 @@ export function magnify(
       ? clamp(normal, desired, current)
       : clamp(normal, current, desired);
   const distance = clamp((old * desired) / optical, near, far);
+  offset.setLength(distance);
+  if (track) {
+    // A horizon shot looks past the center. Back away along its original
+    // sightline so the planet comes into view without steering the viewer.
+    // Solve for the requested orbital radius. Reversing retraces the shot.
+    const start = track.eye.clone().sub(center);
+    const back = forward(track.rotation).negate();
+    const depth = start.dot(back);
+    const radius = start.length();
+    if (depth > 0 && distance > radius) {
+      const next = Math.sqrt(
+        depth * depth + distance * distance - radius * radius,
+      );
+      offset.copy(start).addScaledVector(back, next - depth);
+    } else offset.copy(start).setLength(distance);
+  }
   return {
     ...p,
-    eye: offset.setLength(distance).add(center),
+    eye: offset.add(center),
     fov: bound(angle((old * desired) / distance)),
   };
 }
