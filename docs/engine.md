@@ -58,10 +58,10 @@ Read each entry of `frame.markers` in this order. Coordinates are CSS pixels and
 | Condition | Suggested display |
 | --- | --- |
 | `marker.visible` | Place a name near `x, y`. A partial globe or ring can already be visible. |
-| `marker.bearing !== undefined` | Point an edge arrow clockwise from screen right by this many radians. Zero points right. |
+| `marker.bearing !== undefined` | Pin the same label near `x, y` on the perimeter and show `km` below it. The bearing gives the direction in radians clockwise from screen right. Zero points right. |
 | Neither | Omit the marker. Another world can block the view. Keep the body in the picker. |
 
-Visibility uses reference spheres and samples the ring rim and partially obscured disks. Very thin slivers can cross the boundary between samples. The example [layout](../src/explorer/markerLayout.ts) reserves room for controls and skips a label if no slot fits.
+Near the edge, the suggested position follows the projected label. Farther outside the view it moves toward the bearing, including behind the camera. Visibility uses reference spheres and samples the ring rim and partially obscured disks. Very thin slivers can cross the boundary between samples. The example [layout](../src/explorer/markerLayout.ts) reserves room for controls and skips a label if no slot fits.
 
 Call `engine.highlight(engine.pick(event.clientX, event.clientY))` for a pointer over the canvas, or pass a body ID from your own label. Call `engine.highlight(null)` to clear. The effect uses the existing surface and ring materials and requests a redraw. The [explorer adapter](../src/explorer/highlight.ts) also handles keyboard focus and clears feedback during gestures and travel.
 

@@ -25,9 +25,9 @@ Home starts above Aster. Pulling back reveals the globe while the camera keeps i
 
 ![The same Home camera pulled back to show the full globe of Aster](navigation/pullback.jpg)
 
-The engine computes a bearing in camera space, so turning toward a world behind you follows the indicated direction. The explorer fits its arrow around the controls and other labels. Once the globe or rings enter view, the arrow gives way to a normal label. A fully blocked body stays available in **Destinations**. Select an arrow to travel, or to recenter the current world. **L** hides both kinds of marker.
+When a world leaves the frame, its dot and name stay at the edge. A second line shows the distance to its surface. Turn toward that edge and the label follows the world back into view. The explorer keeps the same button and keyboard focus throughout. Reduced motion skips the brief slide. Select the label to travel or recenter the current world. Press **L** to hide labels. A fully blocked world stays available in **Destinations**.
 
-<img src="navigation/phone.jpg" width="260" alt="Portrait orbit at Lyra with five arrows pointing left toward other destinations and showing their surface distances">
+<img src="navigation/phone.jpg" width="260" alt="Portrait orbit at Lyra with five other worlds labeled along the edge, each with its surface distance">
 
 Hovering over a globe, ring or label uses the same body ID as keyboard focus. The host lights the name and asks the renderer to emphasize the silhouette and rings. See the [camera and marker API](engine.md#camera-range-and-home).
 

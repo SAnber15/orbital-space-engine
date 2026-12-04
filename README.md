@@ -23,11 +23,11 @@ npm run dev
 
 Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). For a lightweight view without WebGL, open [Simple view](http://localhost:5173/?view=simple).
 
-**Start at Home.** Scroll back or pinch to pull away from Aster’s sunrise. Drag to look around, or press **O** to circle Aster. Press **Home** to restore the opening view.
+**Start at Home.** Scroll back or pinch to pull away from Aster’s sunrise. Drag to look around. Select a world to see its orbit controls. The **O** shortcut also lets you circle Aster from Home. Press **Home** to restore the opening view.
 
-![The Home view with Halo and its rings highlighted. A left arrow points toward Lyra and shows its distance.](docs/navigation/home.jpg)
+![The Home view with Halo and its rings highlighted. Lyra’s label sits at the left edge with its distance underneath.](docs/navigation/home.jpg)
 
-Hover over a world, its rings or its name to highlight both the object and its label. Follow an edge arrow until the world enters view, or select the arrow to fly there. The distance is measured to the surface. [See the pullback and mobile controls](docs/architecture.md#find-a-world).
+Hover over a world, its rings or its name to highlight both the object and its label. When a world leaves the frame, its label stays at the edge and shows the distance to its surface. Turn that way to bring it back into view, or select the label to fly there. [See the pullback and mobile controls](docs/architecture.md#find-a-world).
 
 **A first flight.** Select **Halo** and try **Ring pass**. Press **D** to visit **Ember**, then double-click a crater. Choose **Wide orbit** to pull back. On touchscreens, drag, pinch and double-tap.
 
@@ -46,11 +46,11 @@ Hover over a world, its rings or its name to highlight both the object and its l
 | Zoom | Wheel, pinch or + / −. Both camera modes share the same distance limits. |
 | Inspect a spot | Double-click, double-tap or press I for the center |
 | Highlight a world | Hover over it or its name, or Tab to its marker |
-| Choose a destination | Select a body, label or edge arrow, or press D |
+| Choose a destination | Select a body or its label, or press D |
 | Switch between orbit and free look | O at Home or in wide orbit |
 | Skip or cancel travel | S or Escape |
 | Return to the system | Home |
-| Toggle labels and arrows, or all controls | L or H |
+| Toggle labels or all controls | L or H |
 | Open help and motion settings | ? |
 
 The explorer respects reduced motion, supports keyboard navigation and offers retry or simple view if graphics fail. Each destination has a link such as `/#/world/selene`. Reloading opens wide orbit.
@@ -91,7 +91,7 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
 | Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
-| Direction arrows and hover feedback | [Marker placement](src/explorer/markerLayout.ts) · [Highlight handling](src/explorer/highlight.ts) |
+| Edge labels and hover feedback | [Marker placement](src/explorer/markerLayout.ts) · [Highlight handling](src/explorer/highlight.ts) |
 | The interface or an individual shader | [Code map](docs/code-map.md) |
 
 ## Use the renderer in another project
