@@ -22,7 +22,7 @@
 
 ## Demo and distribution
 
-Consider a hosted interactive demo, a short trailer and a versioned npm release.
+Consider a short trailer for the [live demo](https://orbital.sameer.build/) and a versioned npm release.
 
 ## Longer-term possibilities
 

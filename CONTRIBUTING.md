@@ -26,6 +26,10 @@ Playwright starts or reuses a development server. Pick a free port if another pr
 
 The [GitHub workflow](.github/workflows/check.yml) runs the main checks, package smoke test and independent installation on pull requests or manual dispatch. Run interactive journeys separately before changing a camera path, shader or input behavior.
 
+## Live demo
+
+Cloudflare Pages runs `npm run check` on pushes to `main`. When the checks pass, Pages publishes the static explorer from `dist/` to [orbital.sameer.build](https://orbital.sameer.build/). Automatic branch previews are off. To review the production build locally, run `npm run check` followed by `npm run preview`.
+
 ## Keep changes easy to review
 
 - Put world-specific choices in the catalog or feature presets. Keep React, links and UI state in the explorer.

@@ -2,7 +2,9 @@
 
 A real-time planetary renderer built with **TypeScript, Three.js and WebGL 2**. Fly between six worlds, watch sunlight cross the cloud tops, skim the rings of a gas giant or select a crater for a closer look.
 
-[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [Run locally](#run-locally) · [Embed the engine](docs/local-package.md) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md) · [Performance](docs/review/README.md)
+**[Launch the live demo](https://orbital.sameer.build/)** · [Start at Halo](https://orbital.sameer.build/#/world/halo) · [Watch the ring pass · 10 s](docs/rings/pass.webm?raw=true)
+
+[Run locally](#run-locally) · [Embed the engine](docs/local-package.md) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md) · [Performance](docs/review/README.md)
 
 ![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/surfaces/sunrise.jpg)
 
