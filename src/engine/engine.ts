@@ -75,6 +75,7 @@ const contextOptions = (profile: Profile): WebGLContextAttributes => ({
 type Events = {
   progress?: (loaded: number, total: number) => void;
   frame?: (state: Frame) => void;
+  rendered?: () => void;
   arrived?: (target: Target) => void;
   failed?: (reason: unknown) => void;
 };
@@ -530,8 +531,11 @@ export class SpaceEngine {
       return;
     }
     render();
-    this.project();
-    this.events.frame?.(this.frame);
+    if (this.events.frame) {
+      this.project();
+      this.events.frame(this.frame);
+    }
+    this.events.rendered?.();
     if (this.lastTrip && !this.nav.trip) {
       this.lastTrip = null;
       this.change = this.nav.active;
@@ -578,7 +582,7 @@ export class SpaceEngine {
     this.raf = 0;
     this.previous = 0;
   }
-  dispose() {
+  dispose(releaseContext = false) {
     if (this.disposed) return;
     this.disposed = true;
     this.lifetime.abort();
@@ -591,6 +595,11 @@ export class SpaceEngine {
     this.sky.dispose();
     for (const map of this.maps.values()) map.dispose();
     this.scene.clear();
+    this.planets.clear();
+    this.maps.clear();
+    this.belts.clear();
+    this.events = {};
     this.renderer.dispose();
+    if (releaseContext) this.renderer.forceContextLoss();
   }
 }

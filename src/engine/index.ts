@@ -33,3 +33,10 @@ export {
 } from "./settings.js";
 export { ringDefaults, type RingSettings } from "./ringSettings.js";
 export { graphicsProfiles, type Profile, type Quality } from "./quality.js";
+export { createOrbitalEngine, type MountOptions } from "./mount.js";
+export type {
+  OrbitalEngine,
+  OrbitalEvents,
+  OrbitState,
+  Destination,
+} from "./controller.js";

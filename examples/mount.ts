@@ -56,10 +56,17 @@ export async function mount(
   }
   signal.addEventListener("abort", dispose, { once: true });
   motion.addEventListener("change", syncMotion);
-  document.addEventListener("visibilitychange", syncVisibility);
   observer.observe(canvas);
   resize();
   syncMotion();
-  syncVisibility();
-  return engine;
+  try {
+    await engine.prepare(signal);
+    document.addEventListener("visibilitychange", syncVisibility);
+    syncVisibility();
+    return engine;
+  } catch (error) {
+    signal.removeEventListener("abort", dispose);
+    dispose();
+    throw error;
+  }
 }

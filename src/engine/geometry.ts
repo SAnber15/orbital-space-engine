@@ -75,5 +75,6 @@ export class SpherePool {
   dispose() {
     for (const geometry of this.levels.values()) geometry.dispose();
     this.levels.clear();
+    this.levels.clear();
   }
 }
