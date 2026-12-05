@@ -2,8 +2,7 @@
 
 ## After the ring pass
 
-1. **Optional terrain streaming.** The [close-up pass](surfaces/README.md) uses two shared fields. For closer approaches, stream unique geometry and textures around specific landmarks and release unused tiles on departure.
-2. **Host integration.** Review the public interface last. Make it straightforward for another application to observe planet and landmark selection, changes of orbit, arrivals, cancellations and Home. Keep introductions, guided tours and content panels in the consuming project.
+- **Optional terrain streaming.** The [close-up pass](surfaces/README.md) uses two shared fields. For closer approaches, stream unique geometry and textures around specific landmarks and release unused tiles on departure.
 
 ## Optional explorer features
 
@@ -12,7 +11,7 @@
 - Share an exact camera pose by link.
 - Remember display and motion preferences locally. Let returning visitors shorten or skip the opening.
 - Offer a completely unobstructed cinematic view, including hiding the restore button.
-- Offer manual graphics presets alongside automatic quality adjustment.
+- Add an in-app selector for the existing graphics presets. The URL and mount API already support overrides.
 
 ## Tools for builders
 
@@ -20,11 +19,10 @@
 - Provide development controls for live changes to the camera, lighting and flight times.
 - Benchmark representative phones and lower-end computers. Record hardware, resolution, quality and frame timing.
 - Compare repeatable camera shots in automated visual regression tests.
-- Simplify package installation and asset paths for embedding in other projects.
 
 ## Possible public release
 
-Choose a license, review asset credits, prepare a walkthrough or trailer and consider a hosted interactive demo. Hosting, domain changes and publication remain deferred.
+Prepare a walkthrough or trailer and consider a hosted interactive demo. Hosting, domain changes and publication remain deferred.
 
 ## Longer-term possibilities
 

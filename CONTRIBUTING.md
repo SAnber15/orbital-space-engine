@@ -11,6 +11,8 @@ Use Node 24 and the committed npm lockfile. From the repository root, run `npm c
 | `npm test` | Navigation, flight geometry, layer validation, opening timing and quality adaptation |
 | `npm run check` | Lint, unit tests, strict types, both builds and sampled camera clearance |
 | `npm run test:engine` | The built package in a blank browser page, including eclipses, picking, resolution changes and trail occlusion |
+| `npm run test:install` | Pack and install into a separate temporary Vite project, check declarations, build and exercise the public API |
+| `npm run review:startup` | Measure a fresh desktop profile and a CPU/network-throttled mobile viewport in Chromium |
 | `npm run test:e2e` | Explorer, startup, embedding, links, interruptions, accessibility paths and failure recovery |
 
 The browser checks use Playwright. Install its Chromium build once with `npx playwright install chromium`. With Chrome already installed, macOS and Linux users can instead run the following.
@@ -20,9 +22,9 @@ PW_CHANNEL=chrome npm run test:engine
 PW_PORT=5188 PW_CHANNEL=chrome npm run test:e2e
 ```
 
-Playwright starts or reuses a development server. Pick a free port if another project is running. Software WebGL can be slow. Include the browser, GPU or software renderer, viewport and motion preference when reporting a rendering problem.
+Playwright starts or reuses a development server. Pick a free port if another project is running. On software-only runners, use `PW_QUALITY=low npm run test:e2e` to opt into the 3D journeys. The automatic fallback test runs separately within the suite. Software WebGL can be slow. Include the browser, GPU or software renderer, viewport and motion preference when reporting a rendering problem.
 
-The [GitHub workflow](.github/workflows/check.yml) runs the main checks and package smoke test on pull requests or manual dispatch. Run interactive journeys separately before changing a camera path, shader or input behavior.
+The [GitHub workflow](.github/workflows/check.yml) runs the main checks, package smoke test and independent installation on pull requests or manual dispatch. Run interactive journeys separately before changing a camera path, shader or input behavior.
 
 ## Keep changes easy to review
 

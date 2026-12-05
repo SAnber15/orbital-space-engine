@@ -2,7 +2,7 @@
 
 A real-time planetary renderer for the browser. Fly from one world to another, watch sunlight cross the cloud tops, or pick a crater and move the camera directly above it.
 
-[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [v6 walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
+[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [v6 walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Embed the engine](docs/local-package.md) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
 
 ![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/surfaces/sunrise.jpg)
 
@@ -22,6 +22,8 @@ npm run dev
 ```
 
 Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). For a lightweight view without WebGL, open [Simple view](http://localhost:5173/?view=simple).
+
+The default graphics setting adapts to the device. Recognized software renderers start in Simple view with the option to try 3D. Try [low quality](http://localhost:5173/?quality=low) to reduce the initial download and rendering cost. [See the startup measurements](docs/review/README.md).
 
 **Start at Home.** Scroll back or pinch to pull away from Aster’s sunrise. Drag to look around. Select a world to see its orbit controls. The **O** shortcut also lets you circle Aster from Home. Press **Home** to restore the opening view.
 
@@ -76,7 +78,7 @@ The explorer respects reduced motion, supports keyboard navigation and offers re
 - **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Moons receive reflected light from their parent. Rings have a dense core, a diffuse dust layer and orbiting fragments that cast shadows.
 - **More detail on approach.** Finer meshes start on the previous surface and gradually resolve more relief near the camera. Optional [rock and ice maps](docs/artwork.md) add eroded slopes, pressure ridges and short shadows as you descend.
 - **A stable inspection point.** A [ray hit](src/engine/picking.ts) gives the surface direction independently of mesh resolution. The camera moves above it and holds the body's rotation while weather continues.
-- **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) holds while maps load, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
+- **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) waits for maps, shaders and an actual GPU frame, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
 
 The system is fictional. Positions are fixed, separations are compressed and travel is camera choreography. Gravity, landings and orbital mechanics are outside the current model.
 
@@ -109,17 +111,34 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
 | Ring thickness, composition, bands and motion | [Ring guide](docs/rings/README.md) · [Defaults](src/engine/ringSettings.ts) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
-| Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) |
+| Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) · [Graphics profiles](src/engine/quality.ts) |
 | World labels and hover feedback | [Projection](src/engine/markers.ts) · [Placement](src/explorer/markerLayout.ts) · [Transitions](src/explorer/markerLabels.ts) · [Highlight handling](src/explorer/highlight.ts) |
 | The interface or an individual shader | [Code map](docs/code-map.md) |
 
 ## Use the renderer in another project
 
-Run `npm run build:engine` to produce a local ES module package with TypeScript declarations and artwork. Serve its maps at `/art/`. The host can use the browser animation loop or advance the engine from its own clock.
+Build a local package with `npm run build:engine` and `npm pack ./dist-engine --offline`. Install the archive alongside Three.js and serve its art directory. Give the container a height, then mount the engine in your app.
 
-[Installation and API example](docs/local-package.md) · [Framework-free host](examples/mount.ts) · [Public exports](src/engine/index.ts)
+```ts
+import { createOrbitalEngine } from "orbital-space-engine";
+
+const space = await createOrbitalEngine({
+  container: document.querySelector<HTMLElement>("#universe")!,
+  interface: true,
+});
+
+space.on("landmarkSelected", site => console.log(site.name));
+space.visitLandmark("ember", "atlas");
+// Call space.dispose() when leaving the view.
+```
+
+Set `interface: false` to supply your own controls and content. For a custom simulation clock, use the lower-level renderer directly.
+
+[Installation and events](docs/local-package.md) · [Two-file browser example](examples/embedded) · [Custom canvas host](examples/mount.ts) · [Public exports](src/engine/index.ts)
 
 ## Measurements
+
+The [6.1 review](docs/review/README.md) covers cold startup, graphics budgets, mobile captures and the independent package install. The compact maps reduce estimated RGBA8 texture storage with mipmaps from **136.6 MiB to 34.2 MiB** for the included worlds. Actual GPU memory depends on the driver and other buffers.
 
 See the [terrain update comparison](docs/surfaces/README.md) for render timings and map sizes. The following measurements are from v6.
 
@@ -136,4 +155,4 @@ When frame intervals grow, the engine reduces drawing resolution, mesh detail an
 - [Milestones and source history](docs/history.md)
 - [Possible future work](docs/future-features.md)
 
-Created by **Sameer Anber**. The project is in private preview. An open-source license has not yet been selected.
+Created by **Sameer Anber**. Original code and artwork are available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md). The current build is a private release candidate.

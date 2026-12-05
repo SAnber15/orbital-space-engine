@@ -16,7 +16,9 @@ The worlds are fictional. Their color, elevation, weather, ring and sky maps com
 
 The [catalog](../src/engine/catalog.ts) gives Selene and Rime their own tilt, longitude, relief, color and rotation. They reuse rocky and icy maps. Their thumbnails come from the live renderer. The optional Frost example also reuses maps.
 
-The engine fetches each unique full map URL once per instance. Compressed download size differs from GPU memory usage because the images are decoded and mipmapped. Adding a world that shares maps still adds geometry, materials and rendering work.
+The original maps, generator and captures use the [MIT license](../LICENSE). See [dependency notices](../THIRD_PARTY_NOTICES.md).
+
+The engine fetches each selected map URL once per instance. Medium and low use the optional `compactMaps` replacements in the catalog. Custom URLs without a replacement keep their original data. The compact generator halves each dimension, preserves packed fields with lossless encoding after averaging and keeps the original ring strip. Compressed download size differs from GPU memory usage because the images are decoded and mipmapped. Adding a world that shares maps still adds geometry, materials and rendering work.
 
 ## Close terrain
 
@@ -34,9 +36,10 @@ The checked-in maps are ready to use. Regeneration is optional and replaces the 
 python3 src/scene/art/generate.py ice
 python3 src/scene/art/generate.py
 python3 src/scene/art/relief.py
+python3 src/scene/art/compact.py
 ```
 
-The first command regenerates the ice preset. The second regenerates the whole base set. The third rebuilds both optional close terrain fields. Library versions can affect encoded bytes.
+The first command regenerates the ice preset. The second regenerates the whole base set. The third rebuilds both optional close terrain fields. Run the fourth after changing any source map. Library versions can affect encoded bytes.
 
 To capture the two moon thumbnails again, run the development server on port 5173 and use `PW_CHANNEL=chrome node scripts/moon-thumbnails.mjs`. The script hides the other bodies and draws each moon against a transparent margin.
 

@@ -4,9 +4,12 @@ The explorer and renderer communicate through a canvas, a catalog and a small se
 
 ```mermaid
 flowchart LR
+    Profile["Device hints or host quality override"] --> Layers
     Catalog["World catalog"] --> Layers["Resolve features and maps"]
     Layers --> Scene["Globes, atmosphere, rings and sky"]
-    Host["Host controls and links"] --> Intent["Travel or inspect"]
+    App["External app"] --> Mount["createOrbitalEngine"]
+    Mount --> Intent
+    Host["Explorer controls and links"] --> Intent["Travel or inspect"]
     Intent --> Nav["Navigation"]
     Catalog --> Sites["Rotating surface landmarks"]
     Sites --> Intent
@@ -23,7 +26,29 @@ flowchart LR
     Render --> Events["Labels, bearings, progress and arrival"]
     Sites --> Events
     Events --> Host
+    Events --> Mount
+    Mount --> App
 ```
+
+## First visit
+
+```mermaid
+flowchart TD
+    Open["Start the optional pulse"] --> Maps["Fetch and decode selected maps"]
+    Maps --> Prepare["Compile by world and upload textures between paints"]
+    Prepare --> Warm["Warm the expansion if needed"]
+    Warm --> Draw["Draw requested view and poll GPU fence"]
+    Draw -->|View changed| Draw
+    Draw --> Gate{"Opening still active?"}
+    Gate -->|Yes| Reveal["Finish the minimum charge and reveal"]
+    Gate -->|Skip or reduced motion| Ready["Enable navigation"]
+    Reveal --> Ready
+    Maps -->|Failure| Recovery["Retry or Simple view"]
+    Prepare -->|Failure| Recovery
+    Draw -->|Failure| Recovery
+```
+
+The explorer owns this presentation. The [mount API](local-package.md) resolves after preparation, so an embedding app can choose its own opening. [Measured first visits](review/README.md) include both reveal paths.
 
 ## Find a world
 
@@ -99,11 +124,12 @@ For ringed worlds a near-field solar depth pass runs before the main draw when i
 
 | Owner | Lifetime |
 | --- | --- |
-| Host | Canvas, controls, history, visibility, failure UI and any objects it adds to the scene |
+| Optional mount | Creates its own canvas, observes size and visibility, binds optional controls and publishes navigation events |
+| Direct host | Canvas, controls, history, visibility, failure UI and any objects it adds to the scene |
 | Engine | Renderer, shared map cache, noise texture, sphere pool and animation loop |
 | Body | Material uniforms, tilted group, optional rings, instanced fragments and local shadow target |
 | Optional opening | Temporary overlay and expansion progress. The final draw restores normal transforms. |
 
 Abort a pending open when leaving a view. Once mounted, detach listeners and call `dispose()`. The [plain TypeScript example](../examples/mount.ts) connects both lifetimes to one abort signal. The [React host](../src/explorer/mountScene.ts) also handles projected labels, readiness and retry.
 
-All unique maps load at startup. Adaptive rendering reduces drawing work while the decoded maps remain resident. See the [measurements](v6/README.md) before increasing map resolution or adding many unique worlds.
+Only the selected size of each unique map loads at startup. Adaptive rendering reduces drawing work while the decoded maps remain resident. See the [measurements](v6/README.md) before increasing map resolution or adding many unique worlds.

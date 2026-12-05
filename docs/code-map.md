@@ -8,12 +8,15 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 
 1. **Change flight speed.** Set `transferSeconds` and `localSeconds` in [cameraSettings.ts](../src/engine/cameraSettings.ts). Lower numbers are faster. A single host can [override them at open](engine.md#change-travel-speed).
 2. **Add a planet or moon.** Copy a body in [catalog.ts](../src/engine/catalog.ts), give it a unique ID and place it clear of neighbors. Pick a surface and override only the layers you want. For a moon, set `parentId` to another body ID. All centers use the same coordinates. Remove or reassign children when removing a parent. See the [worked example](engine.md#add-a-world).
-3. **Reduce rendering cost.** Start with `renderSettings` and `qualitySettings` in [settings.ts](../src/engine/settings.ts). This module also exports input, camera, travel and opening defaults. Check `engine.renderStats` for the current scale, triangle count and draw calls. Compare the [two measured renders](v6/README.md).
+3. **Reduce rendering cost.** Choose a [graphics profile](../src/engine/quality.ts) first. Tune `renderSettings` and `qualitySettings` in [settings.ts](../src/engine/settings.ts). This module also exports input, camera, travel and opening defaults. Check `engine.renderStats` for the current scale, triangle count and draw calls. Compare the [two measured renders](v6/README.md).
 
 ## Edit by task
 
 | I want to change… | Start here | What it controls |
 | --- | --- | --- |
+| Embed in another project | [Mount](../src/engine/mount.ts) · [Events and commands](../src/engine/controller.ts) · [Toolbar](../src/engine/controls.ts) | App lifecycle, public navigation commands and optional native controls |
+| First frame readiness | [GPU wait](../src/engine/readiness.ts) · [Renderer](../src/engine/engine.ts) | Shader warmup, upload, cancellation and graphics timeout |
+| Device budgets | [Profiles](../src/engine/quality.ts) · [Compact maps](../src/scene/art/compact.py) | Initial pixel, texture, star, geometry and debris limits |
 | Which worlds exist | [catalog.ts](../src/engine/catalog.ts) | Names, positions, sizes, approach directions, sunlight, home and per-world overrides |
 | A planet's appearance | [features.ts](../src/engine/features.ts) · [Frost example](../examples/frost.ts) | Surface defaults and independent layers. Override one body in the catalog to keep its siblings unchanged. |
 | Rules for valid systems | [system.ts](../src/engine/system.ts) | Types, IDs, separation and clearance |
