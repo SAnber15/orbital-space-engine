@@ -6,6 +6,14 @@ Start the [explorer](../../README.md#run-locally) or [embed the engine](../local
 
 The release scene above and the Halo pass below are local Chrome captures at 1440 × 900. The reveal uses live expansion. The ring pass uses reduced motion.
 
+## Portrait opening
+
+| Waiting for graphics | Entering the system | Home |
+| --- | --- | --- |
+| ![The charging singularity with Loading universe beside Orbital](portrait-hold.jpg) | ![The full-width reveal with Entering universe beside Orbital](portrait-reveal.jpg) | ![Halo above the near-horizontal limb of Aster](portrait-home.jpg) |
+
+These frames come from the optimized local build in WebKit 27.2 with touch emulation at 390 × 844 CSS pixels, DPR 2, normal motion and low quality. One texture request was deliberately delayed by 6.1 seconds. The logo kept the same position. The prepared image filled the frame throughout the reveal. The [opening guide](../engine.md#optional-startup-sequence) explains how to change the messages and tune the graphics budget.
+
 ## First visits
 
 The opening spends at least five seconds charging, then contracts and expands for roughly another three seconds. Slow visits hold the pulsing point until the requested view is ready. The large flash only starts after preparation. Skip bypasses the presentation and keeps the readiness check. Reduced motion goes directly to the requested view once ready.
@@ -16,12 +24,14 @@ The opening spends at least five seconds charging, then contracts and expands fo
 | Device pixel ratio | 1 | 2 |
 | Automatic profile | High | Low |
 | Resource transfer | 4.29 MB | 2.42 MB |
-| Start of expansion | 5.28 s | 8.43 s |
-| Controls available | 8.28 s | 11.43 s |
-| Longest animation callback gap during expansion | 34 ms | 17 ms |
-| Longest callback gap during preparation | 100 ms | 167 ms |
+| Start of expansion | 5.30 s | 8.52 s |
+| Controls available | 8.30 s | 11.52 s |
+| Longest animation callback gap during expansion | 50 ms | 17 ms |
+| Longest callback gap during preparation | 100 ms | 200 ms |
 
-[Raw timing samples](startup.json) cover one run per column on an Apple M1 Pro, Chrome 158 via Playwright, local production preview, fresh browser profiles, HTTP cache disabled and GPU shader disk cache disabled. The constrained run used a touch viewport, two reported logical processors, 4× CPU throttling, 100 ms configured latency and 3 Mbps download. Both used the same Metal GPU. Times are relative to navigation. Resource transfer sums browser resource entries, excluding the HTML document. Callback intervals can miss compositor stalls. These are observations on one machine.
+[Raw timing samples](startup-portrait.json) cover one run per column on an Apple M1 Pro, Chrome 158 via Playwright, local production preview, fresh browser profiles, HTTP cache disabled and GPU shader disk cache disabled. The constrained run used a touch viewport, two reported logical processors, 4× CPU throttling, 100 ms configured latency and 3 Mbps download. Both used the same Metal GPU. Times are relative to navigation. Resource transfer sums browser resource entries, excluding the HTML document. Callback intervals can miss compositor stalls. These are observations on one machine.
+
+The desktop drawing buffer measured 1080 × 675 shortly after arrival, and the constrained buffer measured 390 × 844. The adaptive scale can change again during use. The [earlier samples](startup.json) predate the startup probe.
 
 With one map deliberately held for 5.15 seconds on desktop, the longest observed animation callback gap fell from 667 ms on `3becf0a` to 83 ms during preparation. The original indefinite stall was not reproduced. Tests independently hold and fail GPU completion to exercise the gate, Skip and retry.
 
@@ -37,7 +47,7 @@ Reproduce the two standard cases with `PW_CHANNEL=chrome npm run review:startup`
 
 Auto uses Low when the browser reports data saving, at most 4 GB of device memory or at most four logical processors. A coarse primary pointer or up to six logical processors otherwise selects Medium. Remaining devices start at High. These are hints. Every profile can reduce drawing resolution as frame times rise. Override with `?quality=low`, `?quality=medium`, `?quality=high` or the host’s `quality` option.
 
-The ten smaller maps and unchanged ring strip need an estimated **34.2 MiB** at RGBA8 with full mip chains. The full set needs **136.6 MiB** by the same calculation. These figures exclude CPU copies, render targets, geometry, driver overhead and other textures. Actual memory use was not measured. Low also omits multisampling on a new low-profile context, reduces cloud and mesh work, and reveals a prepared frame with a moving mask. High retains the original map resolution and live expansion when the device can keep up.
+The ten smaller maps and unchanged ring strip need an estimated **34.2 MiB** at RGBA8 with full mip chains. The full set needs **136.6 MiB** by the same calculation. These figures exclude CPU copies, render targets, geometry, driver overhead and other textures. Actual memory use was not measured. Low also omits multisampling on a new low-profile context, reduces cloud and mesh work, and reveals a prepared frame with a full-screen fade. High retains the original map resolution and live expansion when the device can keep up.
 
 ### Same camera, different budgets
 
@@ -65,7 +75,11 @@ The captures below use WebKit 27.2 with touch emulation at 390 × 844 CSS pixels
 
 <img src="mobile-home.jpg" width="280" alt="Home on a narrow screen with Halo above Aster's sunrise"> <img src="mobile.jpg" width="280" alt="Ember in wide orbit with two visible landmarks and a gold arrow to Umbra Basin">
 
-## Verification log
+## Portrait and startup verification
+
+The updated explorer passed 72 unit tests, 40 Chrome browser tests, both builds, the 180-route flight review, the standalone renderer check and installation in a separate app. Tests now hold the resized GPU frame to verify the flash waits, check the logo position from the first HTML through arrival, and exercise custom and visually hidden status messages. The camera checks cover desktop parity, portrait framing, orbital clearance and resizing.
+
+## Earlier 6.1 verification log
 
 The local review used Node 24.23.0 and npm 11.21.3. A fresh source copy passed `npm ci`, lint, strict typing, 70 unit tests, the explorer build, the library build and the standalone renderer checks. The flight review sampled 180 routes at 600 intervals each. Minimum measured clearance beyond the protected envelopes was 22.95 km.
 

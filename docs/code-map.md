@@ -36,6 +36,8 @@ See [Inside the engine](architecture.md) for the frame loop, [the embedding exam
 | Drag, tap, pinch and wheel | [input.ts](../src/engine/input.ts) · [zoomGestures.ts](../src/explorer/zoomGestures.ts) | Canvas gestures, camera zoom over explorer controls and native list scrolling |
 | Frame budget | [settings.ts](../src/engine/settings.ts) · [resolution.ts](../src/engine/resolution.ts) · [geometry.ts](../src/engine/geometry.ts) | Pixel limits and adaptation under load |
 | Opening | [settings](../src/engine/settings.ts) · [clock](../src/engine/intro.ts) · [light](../src/engine/lightField.ts) · [expansion](../src/engine/expansion.ts) | Timing, readiness, spiral and temporary 3D transforms |
+| First-paint branding and status copy | [HTML](../index.html) · [styles](../src/explorer/explorer.css) | Change the loading text and `data-entering`, or add `hidden` to the status span |
+| Portrait Home | [catalog](../src/engine/catalog.ts) · [views](../src/engine/views.ts) | Set the optional portrait radial direction, aim and roll |
 | Loading UI and Skip | [Opening.tsx](../src/explorer/Opening.tsx) · [openingScene.ts](../src/explorer/openingScene.ts) | Replay policy, accessibility and opening controls |
 | Anchor, direction and obstruction | [markers.ts](../src/engine/markers.ts) | Project the top of each globe, check the center and label against nearer globes and report its visible outline |
 | Label placement | [markerLayout.ts](../src/explorer/markerLayout.ts) | Keep names clear of controls, arrange edge arrows and fit hidden destinations around a foreground globe |

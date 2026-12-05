@@ -29,7 +29,7 @@ The default graphics setting adapts to the device. Recognized software renderers
 
 ## Explore the system
 
-**Start at Home.** Scroll back or pinch to pull away from Aster’s sunrise. Drag to look around. Select a world to see its orbit controls. The **O** shortcut also lets you circle Aster from Home. Press **Home** to restore the opening view.
+**Start at Home.** On tall screens, the [portrait view](docs/review/README.md#portrait-opening) frames Halo above Aster’s horizon. Scroll back or pinch to pull away from Aster. Drag to look around. Select a world to see its orbit controls. The **O** shortcut also lets you circle Aster from Home. Press **Home** to restore the opening view.
 
 ![The Home view with Halo and its rings highlighted. Lyra’s label sits at the left edge with its distance underneath.](docs/navigation/home.jpg)
 
@@ -82,7 +82,7 @@ The explorer respects reduced motion, supports keyboard navigation and offers re
 - **Light at orbital scale.** [GLSL materials](src/engine/materials) integrate atmospheric scattering and cloud density along view rays. Terrain casts local shadows. Moons receive reflected light from their parent. Rings have a dense core, a diffuse dust layer and orbiting fragments that cast shadows.
 - **More detail on approach.** Finer meshes start on the previous surface and gradually resolve more relief near the camera. Optional [rock and ice maps](docs/artwork.md) add eroded slopes, pressure ridges and short shadows as you descend.
 - **A stable inspection point.** A [ray hit](src/engine/picking.ts) gives the surface direction independently of mesh resolution. The camera moves above it and holds the body's rotation while weather continues.
-- **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) waits for maps, shaders and an actual GPU frame, then reveals the configured system. Deep links, added worlds and reduced motion use the same startup path.
+- **An opening that follows readiness.** The optional [singularity sequence](src/engine/intro.ts) waits for maps and shaders, samples completed GPU frames and adjusts resolution before revealing the configured system. Deep links, added worlds and reduced motion use the same startup path.
 
 The system is fictional. Positions are fixed, separations are compressed and travel is camera choreography. Gravity, landings and orbital mechanics are outside the current model.
 
@@ -115,6 +115,7 @@ One unit is 1,000 km. Coordinates are absolute. Omit `parentId` for a planet. Th
 | Atmosphere, terrain, clouds and rings | [Layer reference](docs/engine.md#planet-features) |
 | Ring thickness, composition, bands and motion | [Ring guide](docs/rings/README.md) · [Defaults](src/engine/ringSettings.ts) |
 | Travel speed, zoom and framing | [Camera settings](src/engine/cameraSettings.ts) |
+| Startup messages and portrait Home framing | [First-paint copy](index.html) · [Portrait camera in the catalog](src/engine/catalog.ts) · [Tuning guide](docs/engine.md#optional-startup-sequence) |
 | Input, opening and rendering budgets | [Engine settings](src/engine/settings.ts) · [Graphics profiles](src/engine/quality.ts) |
 | World labels and hover feedback | [Projection](src/engine/markers.ts) · [Placement](src/explorer/markerLayout.ts) · [Transitions](src/explorer/markerLabels.ts) · [Highlight handling](src/explorer/highlight.ts) |
 | The interface or an individual shader | [Code map](docs/code-map.md) |

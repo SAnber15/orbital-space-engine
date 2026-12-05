@@ -10,7 +10,11 @@ The [defaults](../src/engine/settings.ts) enable the sequence on every full visi
 
 The host prepares shaders in batches, uploads maps between paints and warms a representative expansion when needed. A WebGL fence confirms the requested frame has finished. A resize or new link during preparation triggers another draw. The opening can hold on the pulsing point while that happens. The flash has its own short CSS fade. Skip bypasses the animation while preserving the readiness check.
 
-The low profile expands the prepared canvas with a soft mask. Other profiles also use that path when the settled draw and presentation take more than 240 ms. Tune `slowDrawMs` in [Opening.tsx](../src/explorer/Opening.tsx). Downloads and the expansion warmup are excluded. The map batch has a 30 second deadline. Graphics preparation has its own 30 seconds of visible time. Failures offer Retry and Simple view.
+**Change the messages** in [index.html](../index.html). The first HTML and the React header share the same styles and copy. Edit the name in `.brand` and the path in `#orbital-mark` to change both headers. Edit the text of `.opening-status` for the loading message and its `data-entering` attribute for the ready message. Add `hidden` to that span to suppress both visually while keeping the accessible announcement in React. The name stays in place as the status fades during expansion.
+
+**Tune startup cost** in [settings.ts](../src/engine/settings.ts). When the opening is active, the explorer excludes the first draw and measures three further GPU completions. Their median includes display scheduling. Above 46 ms it starts at 75% linear resolution, above 92 ms at 50%. It adjusts geometric detail and waits for the resized frame before releasing the pulse. The normal adaptive loop can recover detail during exploration. This keeps the selected map set and avoids downloading it again.
+
+The low profile and draws with a median above 95 ms use a full-screen fade and camera easing on the prepared image. The edges stay covered throughout. Other visits use live 3D expansion. Change the cutoff with `slowDrawMs` in [Opening.tsx](../src/explorer/Opening.tsx). The map batch has a 30 second deadline. Graphics preparation has its own 30 seconds of visible time. Failures offer Retry and Simple view. Later frame times still depend on the device.
 
 The renderer reads the current camera and all configured body groups on each expansion draw. It interpolates each bearing from the forward axis toward the destination direction, including bodies that finish behind the viewer. Distance and apparent size affect pacing. Whole groups move together. The camera approaches along its view axis, so a linked orbit and a rotated portrait view work without special choreography. Each draw restores the camera and group transforms even on error. A final progress value of one resumes normal drawing, labels and picking.
 
@@ -50,6 +54,8 @@ const engine = await SpaceEngine.open(canvas, system, signal, {}, {
 The defaults are 3 seconds between different bodies or Home and 1.5 seconds for a view change on the same body. Direct links open immediately. The browser host pauses hidden tabs. Rendering stalls can skip intermediate frames. Independent callers can pass the same partial durations to `new Navigation(system, aspect, overrides)`. The opening clock is separate.
 
 ## Camera range and Home
+
+Set optional `portraitHome` in the [system catalog](../src/engine/catalog.ts) to compose a separate tall-screen Home. Its `radial` vector points from the Home orbit center toward the camera, `facing` sets the view direction and `bankDegrees` sets the roll. The camera moves along the same altitude and blends the two shots as width divided by height goes from 1 to 0.55. The sample places Halo above Aster’s limb. Worlds stay in their original positions. Systems without the field retain automatic banking. A distant Home without an orbital anchor only changes orientation and lens.
 
 Home keeps its configured pose and `nav.active === null`. The engine chooses the nearest surface whose safe orbit range contains the Home eye. In the example this is Aster. Read `nav.pivot` to find the body available for orbit controls. A distant Home without a pivot retains optical zoom.
 

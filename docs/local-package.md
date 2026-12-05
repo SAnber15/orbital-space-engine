@@ -125,10 +125,12 @@ const opening = playBigBang(overlayCanvas, {
 opening.update(loaded / total, false);
 
 // After selecting the initial pose, with the scene covered
-await engine.prepare(signal, true);
+await engine.prepare(signal, true, true);
 engine.play();
 opening.update(1, true);
 ```
+
+The second argument warms the expansion. The optional third argument samples three completed draws and chooses an initial resolution for `play()`. Both default to false. With sampling enabled the returned number is the median in milliseconds. Otherwise it measures preparation of the requested frame after warmup. Hosts that temporarily freeze motion for the opening can pass `engine.setReduced(true, true)` to retain the measured scale. Restore the visitor’s actual motion preference afterward. Manual stepping outside `play()` uses full resolution.
 
 These snippets show separate points in the host lifecycle. Assign `engine` before signaling readiness. The callback begins only after readiness. For a manual render loop call `engine.advance(0)` after each `setExpansion`, including the last update. With `engine.play()` the engine schedules the draw.
 

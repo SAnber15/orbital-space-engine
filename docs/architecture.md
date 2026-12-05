@@ -38,8 +38,11 @@ flowchart TD
     Maps --> Prepare["Compile by world and upload textures between paints"]
     Prepare --> Warm["Warm the expansion if needed"]
     Warm --> Draw["Draw requested view and poll GPU fence"]
-    Draw -->|View changed| Draw
-    Draw --> Gate{"Opening still active?"}
+    Draw --> Probe{"Opening requested?"}
+    Probe -->|Yes| Sample["Time three more GPU frames and choose starting detail"]
+    Sample --> Confirm["Confirm the final buffer and any changed view"]
+    Probe -->|No| Confirm
+    Confirm --> Gate{"Opening still active?"}
     Gate -->|Yes| Reveal["Finish the minimum charge and reveal"]
     Gate -->|Skip or reduced motion| Ready["Enable navigation"]
     Reveal --> Ready
@@ -52,7 +55,7 @@ The explorer owns this presentation. The [mount API](local-package.md) resolves 
 
 ## Find a world
 
-Home starts above Aster. Pulling back reveals the globe while the camera keeps its original direction. Press **O** to center Aster and orbit it. **Home** returns to the sunrise.
+Home starts above Aster. Pulling back reveals the globe while the camera keeps its original direction. Press **O** to center Aster and orbit it. **Home** returns to the starting composition. In portrait, the camera follows an arc at the same altitude to frame Halo above the horizon. Adjust the [catalog shot](engine.md#camera-range-and-home) independently of the landscape view.
 
 ![The same Home camera pulled back to show the full globe of Aster](navigation/pullback.jpg)
 

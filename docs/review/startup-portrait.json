@@ -1,0 +1,105 @@
+[
+  {
+    "browser": "158.0.8127.108",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "constrained": false,
+    "timeline": [
+      [
+        "opening",
+        63
+      ],
+      [
+        "seed",
+        80
+      ],
+      [
+        "charge",
+        1296
+      ],
+      [
+        "collapse",
+        5096
+      ],
+      [
+        "burst",
+        5296
+      ],
+      [
+        "ready",
+        8296
+      ]
+    ],
+    "worst": {
+      "opening": 17,
+      "seed": 100,
+      "charge": 33,
+      "collapse": 17,
+      "burst": 50,
+      "ready": 33
+    },
+    "profile": "high",
+    "buffer": [
+      1080,
+      675
+    ],
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+    "bytes": 4294351
+  },
+  {
+    "browser": "158.0.8127.108",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "constrained": true,
+    "timeline": [
+      [
+        "opening",
+        584
+      ],
+      [
+        "seed",
+        650
+      ],
+      [
+        "charge",
+        1817
+      ],
+      [
+        "hold",
+        5617
+      ],
+      [
+        "collapse",
+        8317
+      ],
+      [
+        "burst",
+        8517
+      ],
+      [
+        "ready",
+        11517
+      ]
+    ],
+    "worst": {
+      "opening": 67,
+      "seed": 17,
+      "charge": 17,
+      "hold": 200,
+      "collapse": 17,
+      "burst": 17,
+      "ready": 50
+    },
+    "profile": "low",
+    "buffer": [
+      390,
+      844
+    ],
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+    "bytes": 2422151
+  }
+]
