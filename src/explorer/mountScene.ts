@@ -23,6 +23,8 @@ export async function mountScene({
   altitude,
   remaining,
   bar,
+  allowSoftware,
+  preferLow,
   slowDraw,
   setProgress,
   commit,
@@ -41,6 +43,8 @@ export async function mountScene({
   altitude: RefObject<HTMLSpanElement | null>;
   remaining: RefObject<HTMLSpanElement | null>;
   bar: RefObject<HTMLDivElement | null>;
+  allowSoftware: boolean;
+  preferLow: boolean;
   slowDraw: RefObject<boolean>;
   setProgress: (fraction: number) => void;
   commit: (id: Target) => void;
@@ -102,7 +106,9 @@ export async function mountScene({
       failed: fail,
     },
     {
-      quality: explorerQuality,
+      quality: preferLow ? "low" : explorerQuality,
+      softwareRendering:
+        allowSoftware || explorerQuality !== "auto" ? "allow" : "reject",
     },
   );
   if (abort.signal.aborted) {

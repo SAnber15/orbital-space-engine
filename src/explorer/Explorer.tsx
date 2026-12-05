@@ -1,3 +1,4 @@
+import { SoftwareRendererError } from "../engine/quality";
 import { bindZoomGestures } from "./zoomGestures";
 import { LandmarkList, coordinates } from "./Landmarks";
 import type { Landmark } from "../engine/system";
@@ -30,6 +31,7 @@ export function Explorer() {
       ? "simple"
       : "loading",
   );
+  const [software, setSoftware] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [active, setActive] = useState<Target>(read);
   const [travel, setTravel] = useState<{
@@ -201,6 +203,12 @@ export function Explorer() {
     let release: (() => void) | undefined;
     const fail = (error: unknown) => {
       if (abort.signal.aborted) return;
+      if (error instanceof SoftwareRendererError) {
+        setSoftware(true);
+        setOpening(false);
+        setStatus("simple");
+        return;
+      }
       console.warn("Space rendering unavailable", error);
       setTravel(null);
       setHidden(false);
@@ -216,6 +224,8 @@ export function Explorer() {
       altitude,
       remaining,
       bar,
+      allowSoftware: attempt > 0,
+      preferLow: software,
       slowDraw,
       setProgress,
       commit,
@@ -240,7 +250,7 @@ export function Explorer() {
       abort.abort();
       release?.();
     };
-  }, [mount, attempt, commit, go, inspect, close]);
+  }, [mount, attempt, software, commit, go, inspect, close]);
   // Hold the first frame under the opening. Keep resize and hash changes
   // visible without running the full planetary simulation behind a black sky.
   useEffect(() => {
@@ -508,6 +518,17 @@ export function Explorer() {
       {simple && (
         <section className="fallback">
           <small>Simple view</small>
+          {software && (
+            <>
+              <p className="software-note">
+                Hardware acceleration is unavailable. Explore here or try 3D at
+                lower detail.
+              </p>
+              <button onClick={() => switchView("loading")}>
+                Open 3D view
+              </button>
+            </>
+          )}
           <h1>{nameOf(active)}</h1>
           {active && (
             <img
@@ -517,7 +538,9 @@ export function Explorer() {
             />
           )}
           <div className="choices">{choices}</div>
-          <button onClick={() => switchView("loading")}>Open 3D view</button>
+          {!software && (
+            <button onClick={() => switchView("loading")}>Open 3D view</button>
+          )}
         </section>
       )}
       {ready && !hidden && (

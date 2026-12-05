@@ -6,6 +6,8 @@ import {
 } from "./readiness.js";
 import {
   browserProfile,
+  softwareRenderer,
+  SoftwareRendererError,
   graphicsProfiles,
   type Profile,
   type Quality,
@@ -69,6 +71,8 @@ export type Frame = {
 export type EngineOptions = {
   travel?: Partial<TravelSettings>;
   quality?: Quality;
+  /** Reject before fetching maps so a host can offer an alternative. */
+  softwareRendering?: "allow" | "reject";
   /** Directory containing the supplied art, including compact/. */
   assetBase?: string;
 };
@@ -214,9 +218,14 @@ export class SpaceEngine {
   ) {
     validateSystem(system);
     signal.throwIfAborted();
-    const profile = browserProfile(options.quality);
-    if (!canvas.getContext("webgl2", contextOptions(profile)))
-      throw Error("WebGL 2 unavailable");
+    let profile = browserProfile(options.quality);
+    const gl = canvas.getContext("webgl2", contextOptions(profile));
+    if (!gl) throw Error("WebGL 2 unavailable");
+    if (softwareRenderer(gl)) {
+      if (options.softwareRendering === "reject")
+        throw new SoftwareRendererError();
+      if (!options.quality || options.quality === "auto") profile = "low";
+    }
     const maps = await loadTextures(
       system,
       signal,

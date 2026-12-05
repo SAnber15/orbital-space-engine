@@ -21,6 +21,8 @@ test("the belt survives a level sightline, resolves continuously and stays still
       canvas,
       system,
       new AbortController().signal,
+      {},
+      { quality: "high" },
     );
     try {
       e.resize(800, 500, 1);

@@ -67,3 +67,25 @@ export function browserProfile(request: Quality = "auto") {
     saveData: device.connection?.saveData,
   });
 }
+
+// Some browsers expose a CPU rasterizer as WebGL 2 and still accept
+// failIfMajorPerformanceCaveat. Match only known software paths. The renderer
+// string is never stored or sent anywhere. Missing hints leave normal auto on.
+export function softwareRenderer(gl: WebGL2RenderingContext) {
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  return (
+    !!info &&
+    /swiftshader|llvmpipe|softpipe|lavapipe|software rasterizer|microsoft basic render driver/i.test(
+      gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
+    )
+  );
+}
+
+export class SoftwareRendererError extends Error {
+  constructor() {
+    super(
+      "Software rendering detected. Offer a lightweight view or opt into 3D.",
+    );
+    this.name = "SoftwareRendererError";
+  }
+}

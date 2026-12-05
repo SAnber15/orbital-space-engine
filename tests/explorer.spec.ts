@@ -1,3 +1,4 @@
+import { open3D } from "./open3D";
 import { expect, test, type Page } from "@playwright/test";
 const btn = (p: Page, name: string) =>
   p.getByRole("button", { name, exact: true });
@@ -7,7 +8,7 @@ const rendered = async (p: Page) => {
   });
 };
 const ready = async (p: Page, url = "/") => {
-  await p.goto(url);
+  await open3D(p, url);
   await rendered(p);
 };
 const at = (p: Page, id: string, timeout = 25000) =>
@@ -87,7 +88,7 @@ test("a failed map can retry, and context loss offers a navigable simple view", 
   page: p,
 }) => {
   await p.route("**/art/**/ice.webp", (r) => r.abort(), { times: 1 });
-  await p.goto("/#/world/lyra");
+  await open3D(p, "/#/world/lyra");
   await btn(p, "Retry 3D").click();
   await expect(p.locator("main")).toHaveAttribute("data-state", "ready", {
     timeout: 25000,
@@ -845,6 +846,12 @@ test("a constrained device starts with compact maps and a capped canvas, includi
     if (r.url().endsWith("nebula.webp")) maps.push(new URL(r.url()).pathname);
   });
   await page.goto("/#/world/ember");
+  await page.waitForSelector(
+    'main:is([data-state="simple"],[data-state="ready"])',
+    { timeout: 25000 },
+  );
+  if (await page.locator(".software-note").count())
+    await btn(page, "Open 3D view").click();
   await expect(page.locator("main")).toHaveAttribute("data-state", "ready", {
     timeout: 25000,
   });
@@ -860,4 +867,36 @@ test("a constrained device starts with compact maps and a capped canvas, includi
   });
   await expect(canvas).toHaveAttribute("data-quality", "high");
   expect(maps.at(-1)).toBe("/art/nebula.webp");
+});
+
+test("software rendering opens Simple view before map requests and retains the linked world on opt-in", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype,
+      read = proto.getParameter;
+    proto.getParameter = function (key: number) {
+      if (
+        key ===
+        this.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL
+      )
+        return "SwiftShader";
+      return read.call(this, key);
+    };
+  });
+  const maps: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/art/") && !r.url().includes("-thumb"))
+      maps.push(r.url());
+  });
+  await page.goto("/#/world/lyra");
+  await expect(page.locator("main")).toHaveAttribute("data-state", "simple");
+  await expect(
+    page.getByText(/Hardware acceleration is unavailable/),
+  ).toBeVisible();
+  expect(maps).toEqual([]);
+  await btn(page, "Open 3D view").click();
+  await rendered(page);
+  await at(page, "lyra");
+  await expect(page.locator("canvas")).toHaveAttribute("data-quality", "low");
 });

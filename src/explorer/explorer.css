@@ -477,6 +477,13 @@ dd {
   padding: 18px;
   overflow: auto;
 }
+.software-note {
+  max-width: 34ch;
+  margin: 0;
+  text-align: center;
+  line-height: 1.5;
+  color: var(--muted);
+}
 .fallback .choices {
   width: min(360px, 100%);
 }

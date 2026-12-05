@@ -91,6 +91,8 @@ try {
         canvas,
         s,
         new AbortController().signal,
+        {},
+        { quality: "high" },
       );
       try {
         engine.snap("stone");
@@ -132,6 +134,8 @@ try {
           bodies: [surface],
         },
         new AbortController().signal,
+        {},
+        { quality: "high" },
       );
       try {
         engine.setReduced(true);
@@ -167,6 +171,8 @@ try {
       canvas,
       { ...system, home: [0, 0, 6], bodies: [world] },
       new AbortController().signal,
+      {},
+      { quality: "high" },
     );
     const original = window.requestAnimationFrame;
     let step;
