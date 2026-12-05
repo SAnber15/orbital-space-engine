@@ -257,15 +257,24 @@ export class SpaceEngine {
   };
   /** Call after snap/resize and before play. Keep the canvas covered when
    * warming the expansion, which draws otherwise off-camera worlds once. */
-  async prepare(signal: AbortSignal, warmExpansion = false) {
+  async prepare(
+    signal: AbortSignal,
+    warmExpansion = false,
+    samplePerformance = false,
+  ) {
     const active = AbortSignal.any([signal, this.lifetime.signal]);
     return withVisibleTimeout(
       active,
       renderSettings.prepareTimeoutMs,
-      (pending) => this.prepareFrames(pending, warmExpansion),
+      (pending) =>
+        this.prepareFrames(pending, warmExpansion, samplePerformance),
     );
   }
-  private async prepareFrames(pending: AbortSignal, warmExpansion: boolean) {
+  private async prepareFrames(
+    pending: AbortSignal,
+    warmExpansion: boolean,
+    samplePerformance: boolean,
+  ) {
     pending.throwIfAborted();
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     this.syncCamera();
@@ -292,17 +301,38 @@ export class SpaceEngine {
         this.setExpansion(1);
       }
     }
-    let drawMs: number;
-    do {
-      // A resize or deep link can arrive while the previous draw is pending.
+    const draw = async () => {
       const start = performance.now();
       this.invalidate();
-      this.advance(0);
+      this.renderFrame(0);
       await completedFrame(gl, pending);
+      return (performance.now() - start) / 1000;
+    };
+    // Exclude the first draw, which may still pay one-time driver costs.
+    const start = performance.now();
+    await draw();
+    let median: number | undefined;
+    if (samplePerformance) {
+      median = this.scale.startFromFrames([
+        await draw(),
+        await draw(),
+        await draw(),
+      ]);
+      this.detailScale = this.scale.value;
+      const ratio = this.density * this.scale.value;
+      if (ratio !== this.renderer.getPixelRatio()) {
+        this.renderer.setPixelRatio(ratio);
+        // Changing the buffer clears it. Confirm the replacement before release.
+        await draw();
+      }
+    }
+    // A resize or deep link can arrive while any previous draw is pending.
+    await nextPaint(pending);
+    while (this.dirty) {
+      await draw();
       await nextPaint(pending);
-      drawMs = performance.now() - start;
-    } while (this.dirty);
-    return drawMs;
+    }
+    return median === undefined ? performance.now() - start : median * 1000;
   }
   resize(width: number, height: number, dpr = 1) {
     if (!width || !height) return;
@@ -370,10 +400,10 @@ export class SpaceEngine {
     this.nav.skip();
     this.invalidate();
   }
-  setReduced(value: boolean) {
+  setReduced(value: boolean, preserveScale = false) {
     if (this.nav.reduced !== value) this.previous = 0;
     this.nav.setReduced(value);
-    if (value) this.fullResolution();
+    if (value && !preserveScale) this.fullResolution();
     this.invalidate();
   }
   private syncCamera() {
@@ -479,6 +509,9 @@ export class SpaceEngine {
   advance(dt: number) {
     if (this.disposed) return;
     if (!this.playing && this.scale.value < 1) this.fullResolution();
+    this.renderFrame(dt);
+  }
+  private renderFrame(dt: number) {
     // Ease geometry, shadow and weather budgets through buffer changes.
     // Reallocating the drawing buffer every frame would stall mobile GPUs.
     this.detailScale +=
@@ -581,7 +614,7 @@ export class SpaceEngine {
     if (this.disposed) return;
     try {
       const dt = this.previous ? Math.max(0, (now - this.previous) / 1000) : 0;
-      this.previous = now;
+      this.previous = this.nav.reduced && !this.expansion ? 0 : now;
       if (!this.nav.reduced || this.expansion) {
         const ratio = this.density * this.scale.sample(dt, !!this.expansion);
         if (ratio !== this.renderer.getPixelRatio())

@@ -9,6 +9,19 @@ export class RenderScale {
   private slowOpeningFrames = 0;
   value = 1;
 
+  // Seed the existing adaptive budget before the scene becomes visible.
+  // Use the middle of three completed draws so one driver stall is harmless.
+  startFromFrames(seconds: [number, number, number]) {
+    const median = [...seconds].sort((a, b) => a - b)[1];
+    this.reset();
+    if (median > q.slowFrameSeconds)
+      this.value =
+        median > 2 * q.slowFrameSeconds
+          ? q.minimumScale
+          : Math.max(q.minimumScale, 1 - q.scaleStep);
+    return median;
+  }
+
   sample(seconds: number, opening = false) {
     if (seconds <= 0) return this.value;
     // A three-second shot can finish before an ordinary sample window.

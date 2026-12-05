@@ -27,3 +27,15 @@ it("responds early only during the opening and restores detail on reset", () => 
   expect(scale.sample(0.14)).toBe(1);
   expect(scale.sample(0.14)).toBe(1);
 });
+
+it("uses sustained startup cost, tolerates an outlier and can recover detail", () => {
+  const scale = new RenderScale();
+  expect(scale.startFromFrames([0.017, 0.4, 0.018])).toBe(0.018);
+  expect(scale.value).toBe(1);
+  scale.startFromFrames([0.068, 0.017, 0.065]);
+  expect(scale.value).toBe(0.75);
+  scale.startFromFrames([0.12, 0.14, 0.017]);
+  expect(scale.value).toBe(0.5);
+  for (let i = 0; i < 360; ++i) scale.sample(1 / 60);
+  expect(scale.value).toBe(1);
+});
