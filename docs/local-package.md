@@ -4,7 +4,7 @@ Orbital runs in a WebGL 2 browser. Your app serves static files, calls JavaScrip
 
 ## Install a local build
 
-From a checkout, create the private archive.
+Build the installable archive from a checkout. The package is distributed through source and is marked private to prevent accidental npm publication.
 
 ```sh
 npm ci

@@ -19,7 +19,7 @@ The [ring pass](rings/README.md) gives belts finite thickness, orbiting ice and 
 
 ## 6.1 release candidate
 
-The [review build](review/README.md) waits for GPU completion before the reveal, selects graphics budgets before downloading maps and smooths interrupted camera recentering. The [embedding API](local-package.md) adds commands, events, optional controls and disposal. The private archive includes declarations, MIT licensing and dependency notices. The stable tag, publication and hosting remain pending.
+The [review build](review/README.md) waits for GPU completion before the reveal, selects graphics budgets before downloading maps and smooths interrupted camera recentering. The [embedding API](local-package.md) adds commands, events, optional controls and disposal. The locally built archive includes declarations, the MIT license and dependency notices. The package remains marked private in npm to prevent accidental publication.
 
 ## How the history was extracted
 

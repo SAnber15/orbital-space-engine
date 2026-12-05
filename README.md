@@ -1,14 +1,16 @@
 # Orbital Space Engine
 
-A real-time planetary renderer for the browser. Fly from one world to another, watch sunlight cross the cloud tops, or pick a crater and move the camera directly above it.
+A real-time planetary renderer built with **TypeScript, Three.js and WebGL 2**. Fly between six worlds, watch sunlight cross the cloud tops, skim the rings of a gas giant or select a crater for a closer look.
 
-[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [v6 walkthrough · WebM](docs/v6/flight.webm?raw=true) · [Run locally](#run-locally) · [Embed the engine](docs/local-package.md) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md)
+[10-second ring pass · WebM](docs/rings/pass.webm?raw=true) · [Run locally](#run-locally) · [Embed the engine](docs/local-package.md) · [Build a world](#build-a-world) · [Inside the engine](docs/architecture.md) · [Performance](docs/review/README.md)
 
 ![Sunrise above Aster. Orange sunlight catches the tops of a cloud bank beneath a thin blue atmospheric limb.](docs/surfaces/sunrise.jpg)
 
 *Low orbit over Aster, rendered in WebGL 2. The images here are captures from the engine and its example explorer.*
 
-Orbital uses **TypeScript, Three.js and GLSL**. The engine runs independently of the interface. The included React explorer shows how to add navigation, deep links, loading and recovery around it.
+Orbital renders the scene on your device. Custom GLSL shaders handle atmospheric scattering, volumetric clouds, terrain relief and ring shadows. The camera plans a clear path to each destination. The [React explorer](src/explorer) adds labels, deep links and a cinematic opening. You can also [embed the engine](docs/local-package.md) in a plain JavaScript or TypeScript app.
+
+**Project status** · [6.1 release candidate](docs/review/README.md) · [MIT license](LICENSE) · [Source guide](docs/code-map.md) · [Contributing](CONTRIBUTING.md)
 
 ## Run locally
 
@@ -24,6 +26,8 @@ npm run dev
 Open the address Vite prints, usually [localhost:5173](http://localhost:5173/). For a lightweight view without WebGL, open [Simple view](http://localhost:5173/?view=simple).
 
 The default graphics setting adapts to the device. Recognized software renderers start in Simple view with the option to try 3D. Try [low quality](http://localhost:5173/?quality=low) to reduce the initial download and rendering cost. [See the startup measurements](docs/review/README.md).
+
+## Explore the system
 
 **Start at Home.** Scroll back or pinch to pull away from Aster’s sunrise. Drag to look around. Select a world to see its orbit controls. The **O** shortcut also lets you circle Aster from Home. Press **Home** to restore the opening view.
 
@@ -150,9 +154,10 @@ When frame intervals grow, the engine reduces drawing resolution, mesh detail an
 
 ## Project notes
 
+- [Watch the v6 walkthrough](docs/v6/flight.webm?raw=true)
 - [Contributing and running checks](CONTRIBUTING.md)
 - [How the artwork is generated](docs/artwork.md)
 - [Milestones and source history](docs/history.md)
 - [Possible future work](docs/future-features.md)
 
-Created by **Sameer Anber**. Original code and artwork are available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md). The current build is a private release candidate.
+Created by **Sameer Anber**. Original code and artwork are available under the [MIT license](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).

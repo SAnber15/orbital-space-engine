@@ -20,9 +20,9 @@
 - Benchmark representative phones and lower-end computers. Record hardware, resolution, quality and frame timing.
 - Compare repeatable camera shots in automated visual regression tests.
 
-## Possible public release
+## Demo and distribution
 
-Prepare a walkthrough or trailer and consider a hosted interactive demo. Hosting, domain changes and publication remain deferred.
+Consider a hosted interactive demo, a short trailer and a versioned npm release.
 
 ## Longer-term possibilities
 

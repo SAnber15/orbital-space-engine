@@ -1,6 +1,6 @@
 # Orbital 6.1 release review
 
-This is a private release candidate. Start the [explorer](../../README.md#run-locally) or [embed the engine](../local-package.md). The candidate adds a GPU readiness check, smaller device budgets, smoother interrupted orbit framing and a framework-free integration API.
+Start the [explorer](../../README.md#run-locally) or [embed the engine](../local-package.md). The candidate adds a GPU readiness check, smaller device budgets, smoother interrupted orbit framing and a framework-free integration API.
 
 ![The configured worlds expanding out of the opening](reveal.jpg)
 
@@ -71,7 +71,7 @@ The local review used Node 24.23.0 and npm 11.21.3. A fresh source copy passed `
 
 All 37 Chrome browser tests passed, including interruption, direct links, delayed and failed loading, GPU readiness, reduced motion, fallback, touch input, changing the catalog and embedded lifecycle events. Fifteen axe scans across desktop Chrome and narrow WebKit views reported no violations. These automated scans cover selected states. Manual assistive technology testing remains open.
 
-The private archive installed into an independent Vite project. Its file list, strict declarations, production build, custom map directory, landmark arrival and Home all passed. The static build still prints Vite’s size warning for the dynamically imported renderer (about 654 kB before compression and 176 kB gzip). Simple view can be requested directly to bypass that import.
+The locally built archive installed into an independent Vite project. Its file list, strict declarations, production build, custom map directory, landmark arrival and Home all passed. The static build still prints Vite’s size warning for the dynamically imported renderer (about 654 kB before compression and 176 kB gzip). Simple view can be requested directly to bypass that import.
 
 ## Review checklist
 
@@ -81,4 +81,4 @@ The private archive installed into an independent Vite project. Its file list, s
 - Compare automatic graphics with Low and `?view=simple`. Enable reduced motion and revisit a deep link.
 - Run `npm run test:install` and inspect the temporary example. It uses the packaged API and its own text outside the scene.
 
-Publication, a stable tag, hosting and downstream application content are pending. Test a physical lower-end phone and integrated graphics before making broader performance claims.
+The source is available under MIT. The package is built locally and has no npm release. Physical testing on a lower-end phone and integrated graphics remains open.
