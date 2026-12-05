@@ -32,7 +32,7 @@ try {
       <canvas style="width:480px;height:320px"></canvas>`,
       });
     if (
-      !/^\/(?:art\/[-a-z]+\.webp|(?:materials\/|three\/)?[a-zA-Z.]+\.js)$/.test(
+      !/^\/(?:art\/(?:compact\/)?[-a-z]+\.webp|(?:materials\/|three\/)?[a-zA-Z.]+\.js)$/.test(
         u.pathname,
       )
     )

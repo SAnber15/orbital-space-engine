@@ -36,6 +36,8 @@ export type System = {
   home: Triple;
   facing: Triple;
   sky: string;
+  /** Optional replacements keyed by full map URL, used on smaller graphics budgets. */
+  compactMaps?: Record<string, string>;
   bodies: Body[];
 };
 export { system } from "./catalog.js";

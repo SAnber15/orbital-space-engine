@@ -1,4 +1,10 @@
 import { completedFrame, interruptible, nextPaint } from "./readiness.js";
+import {
+  browserProfile,
+  graphicsProfiles,
+  type Profile,
+  type Quality,
+} from "./quality.js";
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
 import {
@@ -55,6 +61,17 @@ export type Frame = {
   remainingKm: number;
   altitudeKm: number;
 };
+export type EngineOptions = {
+  travel?: Partial<TravelSettings>;
+  quality?: Quality;
+  /** Directory containing the supplied art, including compact/. */
+  assetBase?: string;
+};
+const contextOptions = (profile: Profile): WebGLContextAttributes => ({
+  antialias: profile !== "low",
+  alpha: false,
+  powerPreference: profile === "high" ? "high-performance" : "default",
+});
 type Events = {
   progress?: (loaded: number, total: number) => void;
   frame?: (state: Frame) => void;
@@ -88,8 +105,8 @@ export class SpaceEngine {
   };
   private readonly scale = new RenderScale();
   private density = 1;
-  private width = 1;
-  private height = 1;
+  private width = 0;
+  private height = 0;
   private time = 0;
   private playing = false;
   private raf = 0;
@@ -107,6 +124,7 @@ export class SpaceEngine {
     private maps: Map<string, Texture>,
     private events: Events,
     travel: Partial<TravelSettings>,
+    readonly profile: Profile,
   ) {
     this.nav = new Navigation(
       system,
@@ -116,9 +134,7 @@ export class SpaceEngine {
     this.sun = new Vector3(...system.sunlight).normalize();
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
-      alpha: false,
-      powerPreference: "high-performance",
+      ...contextOptions(profile),
     });
     this.renderer.toneMapping = NoToneMapping;
     const extent = Math.max(
@@ -145,7 +161,11 @@ export class SpaceEngine {
           .join("\n") || "Shader compilation failed",
       );
     };
-    this.sky = createSky(maps.get(system.sky)!, this.sun);
+    this.sky = createSky(
+      maps.get(system.sky)!,
+      this.sun,
+      graphicsProfiles[profile].stars,
+    );
     this.scene.add(this.sky.root);
     try {
       for (const b of system.bodies) {
@@ -156,6 +176,7 @@ export class SpaceEngine {
           system.bodies,
           this.spheres,
           this.grain,
+          profile,
         );
         const root = planet.root;
         root.name = b.id;
@@ -183,19 +204,19 @@ export class SpaceEngine {
     system: System,
     signal: AbortSignal,
     events: Events = {},
-    options: { travel?: Partial<TravelSettings> } = {},
+    options: EngineOptions = {},
   ) {
     validateSystem(system);
-    if (
-      !canvas.getContext("webgl2", {
-        antialias: true,
-        alpha: false,
-        powerPreference: "high-performance",
-      })
-    )
+    signal.throwIfAborted();
+    const profile = browserProfile(options.quality);
+    if (!canvas.getContext("webgl2", contextOptions(profile)))
       throw Error("WebGL 2 unavailable");
-    const maps = await loadTextures(system, signal, (n, total) =>
-      events.progress?.(n, total),
+    const maps = await loadTextures(
+      system,
+      signal,
+      (n, total) => events.progress?.(n, total),
+      profile,
+      options.assetBase,
     );
     try {
       signal.throwIfAborted();
@@ -205,6 +226,7 @@ export class SpaceEngine {
         maps,
         events,
         options.travel ?? {},
+        profile,
       );
     } catch (error) {
       for (const map of maps.values()) map.dispose();
@@ -261,16 +283,25 @@ export class SpaceEngine {
   }
   resize(width: number, height: number, dpr = 1) {
     if (!width || !height) return;
+    const density = Math.min(
+      dpr,
+      graphicsProfiles[this.profile].dpr,
+      Math.sqrt(graphicsProfiles[this.profile].pixels / (width * height)),
+    );
+    // ResizeObserver also fires on attachment. Reallocating an unchanged
+    // buffer clears the prepared frame and wastes a second draw.
+    if (
+      width === this.width &&
+      height === this.height &&
+      density === this.density
+    )
+      return;
     this.width = width;
     this.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.nav.resize(this.camera.aspect);
-    this.density = Math.min(
-      dpr,
-      renderSettings.maxPixelRatio,
-      Math.sqrt(renderSettings.maxPixels / (width * height)),
-    );
+    this.density = density;
     this.renderer.setPixelRatio(this.density * this.scale.value);
     this.renderer.setSize(width, height, false);
     this.invalidate();
@@ -371,6 +402,7 @@ export class SpaceEngine {
   }
   get renderStats() {
     return {
+      profile: this.profile,
       scale: this.scale.value,
       triangles: this.renderer.info.render.triangles,
       calls: this.renderer.info.render.calls,
@@ -415,12 +447,10 @@ export class SpaceEngine {
   }
   // Render-time presentation only. A value of 1 restores ordinary rendering.
   setExpansion(progress: number, options: ExpansionOptions = {}) {
-    const wasExpanding = this.expansion !== null;
     this.expansion =
       Number.isFinite(progress) && progress < 1
         ? { progress: Math.max(0, progress), options }
         : null;
-    if (wasExpanding && !this.expansion) this.fullResolution();
     this.invalidate();
   }
   advance(dt: number) {
@@ -481,7 +511,7 @@ export class SpaceEngine {
           this.nav.reduced || held ? 0 : dt,
           distance,
           focalPixels / distance,
-          this.detailScale,
+          Math.min(this.detailScale, graphicsProfiles[this.profile].detail),
           this.renderer,
           camera,
           focalPixels,
@@ -539,7 +569,6 @@ export class SpaceEngine {
     }
   };
   play() {
-    if (!this.playing) this.fullResolution();
     this.playing = true;
     this.invalidate();
   }

@@ -1,7 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { browserProfile, qualityFrom } from "../engine/quality";
 import { openingDefaults, playBigBang } from "../engine/intro";
 
 // Host policy lives here. Other apps can use the effect without this UI.
+export const explorerQuality = qualityFrom(
+  new URLSearchParams(location.search).get("quality"),
+);
 export const opening = {
   ...openingDefaults,
   // If even the initial draw takes this long to present, reuse that frame.
@@ -49,6 +53,7 @@ export function Opening({
     }
     const animation = playBigBang(surface.current!, {
       ...opening,
+      compact: browserProfile(explorerQuality) === "low",
       onExpansion: expand,
       onFinish: finish,
       onPhase: (phase) => setWaiting(phase === "hold"),

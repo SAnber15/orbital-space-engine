@@ -73,6 +73,7 @@ export function playBigBang(
     minimumDuration?: number;
     expansionDuration?: number;
     explosionIntensity?: number;
+    compact?: boolean;
     // Drive an optional live renderer. Always restore it on exit, including Skip.
     onExpansion?: (progress: number) => void;
     onFinish: () => void;
@@ -99,6 +100,7 @@ export function playBigBang(
           0,
           options.explosionIntensity ?? openingDefaults.explosionIntensity,
         ),
+        options.compact,
       );
     } catch (error) {
       console.warn("Opening unavailable", error);

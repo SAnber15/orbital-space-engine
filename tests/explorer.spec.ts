@@ -86,7 +86,7 @@ test("look, zoom, reset, labels, keyboard and reduced motion navigation", async 
 test("a failed map can retry, and context loss offers a navigable simple view", async ({
   page: p,
 }) => {
-  await p.route("**/art/ice.webp", (r) => r.abort(), { times: 1 });
+  await p.route("**/art/**/ice.webp", (r) => r.abort(), { times: 1 });
   await p.goto("/#/world/lyra");
   await btn(p, "Retry 3D").click();
   await expect(p.locator("main")).toHaveAttribute("data-state", "ready", {
@@ -796,20 +796,18 @@ test("matching orbit controls route trackpad gestures to the camera and leave me
   expect(await p.evaluate(() => visualViewport?.scale)).toBe(1);
   await btn(p, "Destinations").click();
   expect(
-    await p
-      .locator("dialog")
-      .evaluate((d) =>
-        [false, true].map((ctrlKey) =>
-          d.dispatchEvent(
-            new WheelEvent("wheel", {
-              bubbles: true,
-              cancelable: true,
-              ctrlKey,
-              deltaY: 25,
-            }),
-          ),
+    await p.locator("dialog").evaluate((d) =>
+      [false, true].map((ctrlKey) =>
+        d.dispatchEvent(
+          new WheelEvent("wheel", {
+            bubbles: true,
+            cancelable: true,
+            ctrlKey,
+            deltaY: 25,
+          }),
         ),
       ),
+    ),
   ).toEqual([true, false]);
 });
 
@@ -832,4 +830,34 @@ test("landmark arrows fill with gold while planet pointers retain their outline"
   );
   await p.getByRole("button", { name: "Low orbit", exact: true }).click();
   await expect(far).toHaveCSS("fill-opacity", "1");
+});
+
+test("a constrained device starts with compact maps and a capped canvas, including reduced motion", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 2 }),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const maps: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("nebula.webp")) maps.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/#/world/ember");
+  await expect(page.locator("main")).toHaveAttribute("data-state", "ready", {
+    timeout: 25000,
+  });
+  const canvas = page.locator("canvas");
+  await expect(canvas).toHaveAttribute("data-quality", "low");
+  expect(
+    await canvas.evaluate((el: HTMLCanvasElement) => el.width * el.height),
+  ).toBeLessThanOrEqual(850000);
+  expect(maps).toEqual(["/art/compact/nebula.webp"]);
+  await page.goto("/?quality=high#/world/ember");
+  await expect(page.locator("main")).toHaveAttribute("data-state", "ready", {
+    timeout: 25000,
+  });
+  await expect(canvas).toHaveAttribute("data-quality", "high");
+  expect(maps.at(-1)).toBe("/art/nebula.webp");
 });

@@ -1,3 +1,4 @@
+import { graphicsProfiles, type Profile } from "./quality.js";
 import { renderSettings } from "./settings.js";
 import { RepeatWrapping, Texture } from "three";
 import type { Body, System } from "./system.js";
@@ -20,6 +21,8 @@ export async function loadTextures(
   system: System,
   signal: AbortSignal,
   onProgress: (n: number, total: number) => void,
+  profile: Profile = "high",
+  assetBase = "/art/",
 ) {
   const paths = [...new Set([system.sky, ...system.bodies.flatMap(mapsFor)])];
   const tiles = new Set(system.bodies.map((b) => resolvePlanet(b).microRelief));
@@ -31,8 +34,13 @@ export async function loadTextures(
   try {
     await Promise.all(
       paths.map(async (path) => {
-        const r = await fetch(path, { signal: combined });
-        if (!r.ok) throw Error("Missing map " + path);
+        const source =
+          profile === "high" ? path : (system.compactMaps?.[path] ?? path);
+        const location = source.startsWith("/art/")
+          ? assetBase.replace(/\/?$/, "/") + source.slice(5)
+          : source;
+        const r = await fetch(location, { signal: combined });
+        if (!r.ok) throw Error("Missing map " + location);
         const url = URL.createObjectURL(await r.blob());
         try {
           const img = new Image();
@@ -42,7 +50,7 @@ export async function loadTextures(
           const map = new Texture(img);
           if (!strips.has(path)) map.wrapS = RepeatWrapping;
           if (tiles.has(path)) map.wrapT = RepeatWrapping;
-          map.anisotropy = 4;
+          map.anisotropy = graphicsProfiles[profile].anisotropy;
           map.needsUpdate = true;
           textures.set(path, map);
           onProgress(textures.size, paths.length);

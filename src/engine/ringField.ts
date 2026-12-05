@@ -19,6 +19,7 @@ import {
   type IUniform,
   type WebGLRenderer,
 } from "three";
+import { graphicsProfiles, type Profile } from "./quality.js";
 import type { RingSettings } from "./ringSettings.js";
 import { particleVertex, particleFragment } from "./materials/ringParticles.js";
 
@@ -30,15 +31,23 @@ const layers = [
   { count: 52000, detail: -1, min: 0.000035, max: 0.00042 },
 ];
 
-export function particleGeometry(r: RingSettings, index: number) {
-  const layer = layers[index],
+export function particleGeometry(
+  r: RingSettings,
+  index: number,
+  profile: Profile = "high",
+) {
+  const budget = graphicsProfiles[profile];
+  const layer = {
+      ...layers[index],
+      count: Math.round(layers[index].count * budget.fragments),
+    },
     motes = layer.detail < 0;
   let seed = 2917 + index;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const source = motes
     ? new PlaneGeometry(2, 2)
-    : new IcosahedronGeometry(1, layer.detail);
+    : new IcosahedronGeometry(1, Math.min(layer.detail, budget.rockDetail));
   const geom = new InstancedBufferGeometry();
   geom.setIndex(source.index);
   for (const [key, value] of Object.entries(source.attributes))
@@ -108,6 +117,7 @@ export function ringField(
   shared: Record<string, IUniform> & ReturnType<typeof shadowUniforms>,
   defines: Record<string, number>,
   sunLocal: Vector3,
+  profile: Profile = "high",
 ) {
   const root = new Group(),
     casters = new Scene();
@@ -128,7 +138,7 @@ export function ringField(
   });
   const meshes = layers.map((layer, i) => {
     const motes = layer.detail < 0;
-    const geometry = particleGeometry(r, i);
+    const geometry = particleGeometry(r, i, profile);
     const material = new ShaderMaterial({
       uniforms,
       defines: motes ? { ...defines, MOTES: 1 } : defines,

@@ -8,6 +8,23 @@ export const system: System = {
   home: [0, 0, 0],
   facing: [0, 0, -1],
   sky: "/art/nebula.webp",
+  compactMaps: Object.fromEntries(
+    [
+      "nebula",
+      "ocean",
+      "ocean-detail",
+      "ember",
+      "ember-detail",
+      "ice",
+      "ice-detail",
+      "ringed",
+      "rock-relief",
+      "ice-relief",
+    ].map((name) => [
+      "/art/" + name + ".webp",
+      "/art/compact/" + name + ".webp",
+    ]),
+  ),
   bodies: [
     {
       id: "aster",

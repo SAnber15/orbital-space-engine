@@ -34,11 +34,15 @@ function bloom(color: string) {
   return ctx.canvas;
 }
 
-export function createLightField(ctx: CanvasRenderingContext2D, intensity = 1) {
+export function createLightField(
+  ctx: CanvasRenderingContext2D,
+  intensity = 1,
+  compact = false,
+) {
   const ice = bloom("97,160,255"),
     white = bloom("255,250,239");
   const random = randomSequence();
-  const matter = Array.from({ length: 1050 }, () => ({
+  const matter = Array.from({ length: compact ? 520 : 1050 }, () => ({
     angle: tau * random(),
     depth: random(),
     offset: random(),
@@ -73,7 +77,11 @@ export function createLightField(ctx: CanvasRenderingContext2D, intensity = 1) {
       w = el.clientWidth,
       h = el.clientHeight;
     if (!w || !h) return;
-    const scale = Math.min(devicePixelRatio, 1.6, Math.sqrt(1600000 / (w * h)));
+    const scale = Math.min(
+      devicePixelRatio,
+      compact ? 1 : 1.6,
+      Math.sqrt((compact ? 650000 : 1600000) / (w * h)),
+    );
     const width = Math.round(w * scale),
       height = Math.round(h * scale);
     if (el.width !== width || el.height !== height) {

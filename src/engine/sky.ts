@@ -33,11 +33,10 @@ const galactic = new Matrix3().setFromMatrix4(
     .multiply(new Matrix4().makeRotationZ(1.04)),
 );
 
-function catalogue() {
+function catalogue(count: number) {
   let seed = 982451653;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const count = 72_000;
   const positions = new Float32Array(count * 3);
   const photometry = new Float32Array(count * 2);
   const toWorld = galactic.clone().transpose();
@@ -72,7 +71,7 @@ function catalogue() {
  * the raw (NoColorSpace) equirectangular map and supplies the visible fraction
  * of the stellar disc each frame. Distances never enter the celestial frame.
  */
-export function createSky(field: Texture, sun: Vector3) {
+export function createSky(field: Texture, sun: Vector3, count = 72_000) {
   const root = new Group();
   root.name = "Celestial sphere";
   const uniforms = {
@@ -100,7 +99,7 @@ export function createSky(field: Texture, sun: Vector3) {
   // Opaque foreground depth masks the disc and saves shading hidden sky.
   backdrop.renderOrder = 100;
   const stars = new Points(
-    catalogue(),
+    catalogue(count),
     new ShaderMaterial({
       uniforms,
       vertexShader: starVertex,

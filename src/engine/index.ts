@@ -1,5 +1,10 @@
 // Public entry for local hosts. No UI framework, routing or global state.
-export { SpaceEngine, type Frame, type Marker } from "./engine.js";
+export {
+  SpaceEngine,
+  type Frame,
+  type Marker,
+  type EngineOptions,
+} from "./engine.js";
 export type { Obstruction, LimbPoint } from "./markers.js";
 export { bindInput } from "./input.js";
 export { Navigation, type Mode, type Target } from "./navigation.js";
@@ -27,3 +32,4 @@ export {
   type TravelSettings,
 } from "./settings.js";
 export { ringDefaults, type RingSettings } from "./ringSettings.js";
+export { graphicsProfiles, type Profile, type Quality } from "./quality.js";

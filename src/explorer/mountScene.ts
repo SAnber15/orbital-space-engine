@@ -7,7 +7,7 @@ import { drawLabels, km } from "./markerLabels";
 import { bindHighlight } from "./highlight";
 import { bindInput } from "../engine/input";
 import { system, read } from "./destinations";
-import { opening as openingSettings } from "./Opening";
+import { explorerQuality, opening as openingSettings } from "./Opening";
 
 export const preference = () => matchMedia("(prefers-reduced-motion: reduce)");
 const text = (el: HTMLElement | null | undefined, s: string) => {
@@ -91,17 +91,26 @@ export async function mountScene({
 
   const { SpaceEngine } = await import("../engine/engine");
   if (abort.signal.aborted) return;
-  const e = await SpaceEngine.open(el, system, abort.signal, {
-    progress: (n, total) => setProgress(0.8 * n / total),
-    frame: draw,
-    arrived: commit,
-    failed: fail,
-  });
+  const e = await SpaceEngine.open(
+    el,
+    system,
+    abort.signal,
+    {
+      progress: (n, total) => setProgress((0.8 * n) / total),
+      frame: draw,
+      arrived: commit,
+      failed: fail,
+    },
+    {
+      quality: explorerQuality,
+    },
+  );
   if (abort.signal.aborted) {
     e.dispose();
     return;
   }
   engine.current = e;
+  el.dataset.quality = e.profile;
   const refreshHighlight = bindHighlight(el, e, markers.current, abort.signal);
   const resize = new ResizeObserver(() =>
     e.resize(el.clientWidth, el.clientHeight, devicePixelRatio),
@@ -131,9 +140,10 @@ export async function mountScene({
     e.setReduced(preference().matches);
     e.snap(read());
     const warm = !!el.parentElement?.querySelector(".opening");
-    const drawMs = await e.prepare(abort.signal, warm);
+    const drawMs = await e.prepare(abort.signal, warm && e.profile !== "low");
     abort.signal.throwIfAborted();
-    slowDraw.current = drawMs > openingSettings.slowDrawMs;
+    slowDraw.current =
+      e.profile === "low" || drawMs > openingSettings.slowDrawMs;
     setProgress(1);
     onReady();
   } catch (error) {

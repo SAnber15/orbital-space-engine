@@ -17,6 +17,7 @@ import {
 } from "three";
 import { sphereLevel, type SpherePool } from "./geometry.js";
 import { qualitySettings as quality } from "./settings.js";
+import type { Profile } from "./quality.js";
 import { ringField, shadowUniforms } from "./ringField.js";
 import { vertex } from "./materials/air.js";
 import { ringVolume } from "./ringVolume.js";
@@ -57,6 +58,7 @@ export function createPlanet(
   bodies: Body[],
   pool: SpherePool,
   grain: Texture,
+  budget: Profile = "high",
 ) {
   const p = resolvePlanet(body),
     profile = p.atmosphere;
@@ -164,6 +166,7 @@ export function createPlanet(
         uniforms,
         defines,
         sun.clone().applyQuaternion(axis.quaternion.clone().invert()),
+        budget,
       )
     : null;
   if (fragments) axis.add(fragments.root);

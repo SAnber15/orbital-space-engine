@@ -12,7 +12,7 @@ async function holdMap(p: Page) {
     release = resolve;
   });
   await p.route(
-    "**/art/ice.webp",
+    "**/art/**/ice.webp",
     async (route) => {
       await wait;
       await route.continue();
@@ -118,7 +118,7 @@ test("failure during a prolonged wait goes directly to recovery", async ({
   const wait = new Promise<void>((resolve) => {
     reject = resolve;
   });
-  await p.route("**/art/ice.webp", async (route) => {
+  await p.route("**/art/**/ice.webp", async (route) => {
     await wait;
     await route.abort();
   });
