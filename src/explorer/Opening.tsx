@@ -6,7 +6,7 @@ export const opening = {
   ...openingDefaults,
   // If even the initial draw takes this long to present, reuse that frame.
   // Set to Infinity to always run the full 3D expansion.
-  slowDrawMs: 1400,
+  slowDrawMs: 240,
 };
 const seen = "orbital.big-bang.seen";
 

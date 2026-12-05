@@ -1,3 +1,4 @@
+import { completedFrame, interruptible, nextPaint } from "./readiness.js";
 import { SpherePool } from "./geometry.js";
 import { nearestSurface } from "./picking.js";
 import {
@@ -97,6 +98,7 @@ export class SpaceEngine {
     null;
   private dirty = true;
   private disposed = false;
+  private lifetime = new AbortController();
   private lastTrip: Navigation["trip"] = null;
   private change: Target | undefined;
   private constructor(
@@ -212,8 +214,51 @@ export class SpaceEngine {
   private lost = (e: Event) => {
     e.preventDefault();
     this.pause();
-    this.events.failed?.(Error("Graphics context lost"));
+    const error = Error("Graphics context lost");
+    this.lifetime.abort(error);
+    this.events.failed?.(error);
   };
+  /** Call after snap/resize and before play. Keep the canvas covered when
+   * warming the expansion, which draws otherwise off-camera worlds once. */
+  async prepare(signal: AbortSignal, warmExpansion = false) {
+    const pending = AbortSignal.any([
+      signal,
+      this.lifetime.signal,
+      AbortSignal.timeout(renderSettings.prepareTimeoutMs),
+    ]);
+    pending.throwIfAborted();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    this.syncCamera();
+    await interruptible(
+      this.renderer.compileAsync(this.scene, this.camera),
+      pending,
+    );
+    // Yield between large mip chains so the seed and Skip stay responsive.
+    for (const texture of [...this.maps.values(), this.grain]) {
+      await nextPaint(pending);
+      this.renderer.initTexture(texture);
+    }
+    if (warmExpansion) {
+      this.setExpansion(0.14);
+      try {
+        this.advance(0);
+        await completedFrame(gl, pending);
+      } finally {
+        this.setExpansion(1);
+      }
+    }
+    let drawMs: number;
+    do {
+      // A resize or deep link can arrive while the previous draw is pending.
+      const start = performance.now();
+      this.invalidate();
+      this.advance(0);
+      await completedFrame(gl, pending);
+      await nextPaint(pending);
+      drawMs = performance.now() - start;
+    } while (this.dirty);
+    return drawMs;
+  }
   resize(width: number, height: number, dpr = 1) {
     if (!width || !height) return;
     this.width = width;
@@ -507,6 +552,7 @@ export class SpaceEngine {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.lifetime.abort();
     this.pause();
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     for (const planet of this.planets.values()) planet.dispose();

@@ -199,3 +199,49 @@ test("switching to reduced motion during the expansion restores the linked scene
   await button(p, "Ring pass").click();
   await expect(button(p, "Wide orbit")).toBeVisible();
 });
+
+test("the flare waits for GPU completion, even after every map loads", async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const wait = proto.clientWaitSync;
+    proto.clientWaitSync = function (...args) {
+      const result = wait.apply(this, args);
+      if (!document.body.dataset.releaseGpu) {
+        document.body.dataset.waitingGpu = "true";
+        return this.TIMEOUT_EXPIRED;
+      }
+      return result;
+    };
+  });
+  await p.goto("/#/world/ember");
+  await expect(p.locator("body")).toHaveAttribute("data-waiting-gpu", "true");
+  await expect(p.locator(".opening canvas")).toHaveAttribute(
+    "data-phase",
+    "hold",
+  );
+  await expect(p.getByRole("status")).toHaveText("Preparing the star system");
+  await button(p, "Skip").click();
+  await state(p, "loading");
+  await p.evaluate(() => {
+    document.body.dataset.releaseGpu = "yes";
+  });
+  await state(p, "ready");
+  await expect(p.getByRole("heading", { name: "Ember" })).toBeVisible();
+});
+
+test("a failed GPU fence allows a clean retry", async ({ page: p }) => {
+  await p.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const wait = proto.clientWaitSync;
+    proto.clientWaitSync = function () {
+      proto.clientWaitSync = wait;
+      return this.WAIT_FAILED;
+    };
+  });
+  await p.goto("/");
+  await state(p, "failed");
+  await button(p, "Retry 3D").click();
+  await state(p, "ready");
+});

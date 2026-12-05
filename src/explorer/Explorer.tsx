@@ -346,6 +346,7 @@ export function Explorer() {
         <canvas
           ref={canvas}
           key={attempt}
+          style={{ visibility: status === "ready" ? "visible" : "hidden" }}
           inert={!ready}
           tabIndex={0}
           role="img"
@@ -494,7 +495,7 @@ export function Explorer() {
           <h1 aria-live="polite">
             {status === "failed"
               ? "3D view unavailable"
-              : progress === 1
+              : progress >= 0.8
                 ? "Preparing the first view…"
                 : "Opening the star system…"}
           </h1>

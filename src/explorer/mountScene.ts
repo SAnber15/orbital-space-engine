@@ -92,7 +92,7 @@ export async function mountScene({
   const { SpaceEngine } = await import("../engine/engine");
   if (abort.signal.aborted) return;
   const e = await SpaceEngine.open(el, system, abort.signal, {
-    progress: (n, total) => setProgress(n / total),
+    progress: (n, total) => setProgress(0.8 * n / total),
     frame: draw,
     arrived: commit,
     failed: fail,
@@ -130,18 +130,12 @@ export async function mountScene({
   try {
     e.setReduced(preference().matches);
     e.snap(read());
-    // Include the browser paint opportunity after submission. Map fetch
-    // time says nothing about how fast the device can animate the scene.
-    const started = performance.now();
-    e.advance(0);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (!abort.signal.aborted && !document.hidden)
-          slowDraw.current =
-            performance.now() - started > openingSettings.slowDrawMs;
-      }),
-    );
-    if (!abort.signal.aborted) onReady();
+    const warm = !!el.parentElement?.querySelector(".opening");
+    const drawMs = await e.prepare(abort.signal, warm);
+    abort.signal.throwIfAborted();
+    slowDraw.current = drawMs > openingSettings.slowDrawMs;
+    setProgress(1);
+    onReady();
   } catch (error) {
     release();
     throw error;

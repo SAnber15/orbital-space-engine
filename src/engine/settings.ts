@@ -3,7 +3,8 @@
 export const renderSettings = {
   maxPixelRatio: 1.8,
   maxPixels: 3_600_000,
-  mapTimeoutMs: 18_000,
+  mapTimeoutMs: 30_000,
+  prepareTimeoutMs: 30_000,
 };
 
 // Timing is in seconds. Speed multipliers change how early each layer

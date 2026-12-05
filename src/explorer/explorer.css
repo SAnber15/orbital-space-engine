@@ -959,3 +959,17 @@ dd {
   text-overflow: ellipsis;
   font-weight: inherit;
 }
+
+/* Bound the bright flash even if the next JavaScript frame is late.
+   The overlay has faded to near transparency by this point in the shot. */
+.opening [data-phase="burst"] {
+  animation: release-light 480ms 180ms ease-out both;
+}
+@keyframes release-light {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
