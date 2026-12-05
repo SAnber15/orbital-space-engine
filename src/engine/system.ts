@@ -35,6 +35,9 @@ export type System = {
   sunlight: Triple;
   home: Triple;
   facing: Triple;
+  /** Optional upright phone composition. Radial is relative to the Home
+   * orbit center. The camera keeps its altitude throughout the blend. */
+  portraitHome?: { radial: Triple; facing: Triple; bankDegrees: number };
   sky: string;
   /** Optional replacements keyed by full map URL, used on smaller graphics budgets. */
   compactMaps?: Record<string, string>;
@@ -55,6 +58,10 @@ export function validateSystem(s: System) {
     !vector(s.home) ||
     !direction(s.facing) ||
     !direction(s.sunlight) ||
+    (s.portraitHome &&
+      (!direction(s.portraitHome.radial) ||
+        !direction(s.portraitHome.facing) ||
+        !Number.isFinite(s.portraitHome.bankDegrees))) ||
     !s.sky
   )
     throw Error("Invalid system frame");

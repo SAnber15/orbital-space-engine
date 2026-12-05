@@ -496,3 +496,44 @@ it("keeps a drag during orbit recentering continuous and outside the globe", () 
   }
   expect(turned).toBe(true);
 });
+
+it("frames the portrait Home above a level limb without moving the desktop camera", () => {
+  const n = new Navigation(system, 1.6);
+  const desktop = n.pose;
+  expect(desktop.eye.toArray()).toEqual(system.home);
+  expect(desktop.fov).toBe(cameraSettings.homeFov);
+  expect(
+    forward(desktop.rotation).distanceTo(new Vector3(...system.facing)),
+  ).toBeLessThan(1e-8);
+  const center = new Vector3(...n.homeBody!.center);
+  const altitude = desktop.eye.distanceTo(center);
+  for (const aspect of [1.001, 1, 0.999, 0.75, 390 / 844]) {
+    const previous = n.pose;
+    n.resize(aspect);
+    n.tick(cameraSettings.reframeSeconds / 2);
+    expect(n.pose.eye.distanceTo(center)).toBeCloseTo(altitude);
+    n.tick(cameraSettings.reframeSeconds);
+    if (Math.abs(aspect - 1) < 0.002 && previous !== desktop)
+      expect(Math.abs(n.pose.fov - previous.fov)).toBeLessThan(0.1);
+  }
+  const camera = new PerspectiveCamera(n.pose.fov, 390 / 844, 0.01, 4000);
+  camera.position.copy(n.pose.eye);
+  camera.quaternion.copy(n.pose.rotation);
+  camera.updateMatrixWorld();
+  const halo = new Vector3(
+    ...system.bodies.find((b) => b.id === "halo")!.center,
+  ).project(camera);
+  expect(Math.abs(halo.x)).toBeLessThan(0.25);
+  expect(halo.y).toBeGreaterThan(0.2);
+  expect(halo.y).toBeLessThan(0.6);
+  const down = center
+    .clone()
+    .sub(n.pose.eye)
+    .normalize()
+    .applyQuaternion(n.pose.rotation.clone().invert());
+  expect(Math.abs(down.x)).toBeLessThan(0.15);
+  expect(down.y).toBeLessThan(-0.85);
+  n.resize(1.6);
+  n.tick(cameraSettings.reframeSeconds);
+  expect(n.pose).toEqual(desktop);
+});

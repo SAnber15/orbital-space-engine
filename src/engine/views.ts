@@ -24,25 +24,54 @@ export function maxFov(aspect: number) {
 }
 
 export function homePose(s: System, aspect: number): Pose {
-  // Fit the opening on narrow screens by banking the horizon. An extremely
-  // wide lens would stretch the nearby globe whenever the viewer turns.
-  const portrait = 1 - MathUtils.smoothstep(aspect, 0.44, 1.07);
+  const landscapeFov = Math.max(lens.homeFov, angle(0.62 / aspect));
+  const portrait = 1 - MathUtils.smoothstep(aspect, 0.55, 1.0);
+  const shot = s.portraitHome;
+  if (shot && portrait > 0) {
+    const eye = new Vector3(...s.home);
+    const anchor = homeAnchor(s);
+    if (anchor) {
+      const center = new Vector3(...anchor.center);
+      const radial = eye.sub(center);
+      const arc = new Quaternion().setFromUnitVectors(
+        radial.clone().normalize(),
+        new Vector3(...shot.radial).normalize(),
+      );
+      eye.applyQuaternion(new Quaternion().slerp(arc, portrait)).add(center);
+    }
+    const target = facing(new Vector3(...shot.facing)).multiply(
+      new Quaternion().setFromAxisAngle(
+        new Vector3(0, 0, 1),
+        MathUtils.degToRad(-shot.bankDegrees),
+      ),
+    );
+    return {
+      eye,
+      rotation: facing(new Vector3(...s.facing)).slerp(target, portrait),
+      fov: Math.min(
+        maxFov(aspect),
+        MathUtils.lerp(landscapeFov, lens.maxVerticalFov, portrait),
+      ),
+    };
+  }
+  // Keep the original automatic framing for systems without an authored shot.
+  const bank = shot ? 0 : 1 - MathUtils.smoothstep(aspect, 0.44, 1.07);
   return {
     eye: new Vector3(...s.home),
     rotation: facing(new Vector3(...s.facing))
       .multiply(
         new Quaternion().setFromAxisAngle(
           new Vector3(0, 0, 1),
-          -MathUtils.degToRad(lens.portraitBank) * portrait,
+          -MathUtils.degToRad(lens.portraitBank) * bank,
         ),
       )
       .multiply(
         new Quaternion().setFromAxisAngle(
           new Vector3(1, 0, 0),
-          MathUtils.degToRad(lens.portraitPitch) * portrait,
+          MathUtils.degToRad(lens.portraitPitch) * bank,
         ),
       ),
-    fov: Math.min(maxFov(aspect), Math.max(lens.homeFov, angle(0.62 / aspect))),
+    fov: Math.min(maxFov(aspect), landscapeFov),
   };
 }
 

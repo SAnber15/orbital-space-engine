@@ -7,6 +7,12 @@ export const system: System = {
   sunlight: [-0.58, 0.043, -1],
   home: [0, 0, 0],
   facing: [0, 0, -1],
+  // Look across the foreground limb toward the rings on tall screens.
+  portraitHome: {
+    radial: [0.14, 0.98, 0.2],
+    facing: [0.247, -0.15, -0.94],
+    bankDegrees: 13,
+  },
   sky: "/art/nebula.webp",
   compactMaps: Object.fromEntries(
     [
