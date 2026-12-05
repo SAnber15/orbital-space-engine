@@ -36,3 +36,38 @@ export async function completedFrame(
     gl.deleteSync(fence);
   }
 }
+
+// The GPU wait yields to animation frames. Hidden tabs suspend those frames,
+// so only charge the timeout while the document can actually make progress.
+export async function withVisibleTimeout<T>(
+  signal: AbortSignal,
+  milliseconds: number,
+  work: (signal: AbortSignal) => Promise<T>,
+) {
+  const deadline = new AbortController();
+  let remaining = milliseconds,
+    started = 0,
+    timer: number | undefined;
+  function visibility() {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      remaining -= performance.now() - started;
+      timer = undefined;
+    }
+    if (!document.hidden) {
+      started = performance.now();
+      timer = window.setTimeout(
+        () => deadline.abort(Error("Graphics preparation timed out")),
+        remaining,
+      );
+    }
+  }
+  document.addEventListener("visibilitychange", visibility);
+  visibility();
+  try {
+    return await work(AbortSignal.any([signal, deadline.signal]));
+  } finally {
+    clearTimeout(timer);
+    document.removeEventListener("visibilitychange", visibility);
+  }
+}

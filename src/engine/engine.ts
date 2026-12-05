@@ -1,4 +1,9 @@
-import { completedFrame, interruptible, nextPaint } from "./readiness.js";
+import {
+  completedFrame,
+  interruptible,
+  nextPaint,
+  withVisibleTimeout,
+} from "./readiness.js";
 import {
   browserProfile,
   graphicsProfiles,
@@ -244,18 +249,26 @@ export class SpaceEngine {
   /** Call after snap/resize and before play. Keep the canvas covered when
    * warming the expansion, which draws otherwise off-camera worlds once. */
   async prepare(signal: AbortSignal, warmExpansion = false) {
-    const pending = AbortSignal.any([
-      signal,
-      this.lifetime.signal,
-      AbortSignal.timeout(renderSettings.prepareTimeoutMs),
-    ]);
+    const active = AbortSignal.any([signal, this.lifetime.signal]);
+    return withVisibleTimeout(
+      active,
+      renderSettings.prepareTimeoutMs,
+      (pending) => this.prepareFrames(pending, warmExpansion),
+    );
+  }
+  private async prepareFrames(pending: AbortSignal, warmExpansion: boolean) {
     pending.throwIfAborted();
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     this.syncCamera();
-    await interruptible(
-      this.renderer.compileAsync(this.scene, this.camera),
-      pending,
-    );
+    // Some drivers do substantial synchronous work even with compileAsync.
+    // Give the browser a chance to paint and handle input between worlds.
+    for (const object of this.scene.children) {
+      await nextPaint(pending);
+      await interruptible(
+        this.renderer.compileAsync(object, this.camera, this.scene),
+        pending,
+      );
+    }
     // Yield between large mip chains so the seed and Skip stay responsive.
     for (const texture of [...this.maps.values(), this.grain]) {
       await nextPaint(pending);
