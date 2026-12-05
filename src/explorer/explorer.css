@@ -102,15 +102,40 @@ header {
 }
 .brand,
 .brand:hover {
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  font: 550 21px/1.2 system-ui;
+  color: var(--ink);
   border: 0;
   background: none;
   backdrop-filter: none;
   padding: 0;
   gap: 10px;
-  font-size: 21px;
   letter-spacing: -0.75px;
-  font-weight: 550;
   text-shadow: 0 1px 5px black;
+}
+.brand:disabled {
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+  pointer-events: none;
+}
+.opening-header {
+  z-index: 2;
+  justify-content: flex-start;
+  gap: clamp(12px, 1.4vw, 22px);
+  background: none;
+}
+.opening-status {
+  border-left: 1px solid #bed6f04a;
+  padding-left: clamp(12px, 1.4vw, 22px);
+  color: #bdcddd;
+  font: 400 clamp(12px, 1vw, 14px)/1.35 system-ui;
+  letter-spacing: 0.035em;
+  text-shadow: 0 1px 6px black;
+}
+.explorer:has(.opening [data-phase="burst"]) .opening-status {
+  animation: release-light 850ms 650ms ease-out both;
 }
 .brand svg {
   width: 35px;
@@ -396,6 +421,11 @@ h2 {
   min-height: 0;
   min-width: 0;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 52px;
+  font: 550 21px/1.2 system-ui;
+  color: var(--ink);
   border: 0;
   background: none;
   backdrop-filter: none;
@@ -670,7 +700,7 @@ dd {
   background: #253043;
 }
 .marker-action,
-.opening-status,
+.opening-status.sr-only,
 .opening-alternative:not(:focus) {
   position: absolute;
   width: 1px;
@@ -722,11 +752,11 @@ dd {
 /* The controls arrive only once the camera has settled. Keep them operable
    immediately, including when the visitor skips to the final pose. */
 @media (prefers-reduced-motion: no-preference) {
-  .explorer[data-state="ready"] :is(header, footer, .target) {
+  .explorer[data-state="ready"] :is(header nav, footer, .target) {
     transition: opacity 320ms ease-out;
   }
   @starting-style {
-    .explorer[data-state="ready"] :is(header, footer, .target) {
+    .explorer[data-state="ready"] :is(header nav, footer, .target) {
       opacity: 0;
     }
   }

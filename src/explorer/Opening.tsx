@@ -8,9 +8,20 @@ export const explorerQuality = qualityFrom(
 );
 export const opening = {
   ...openingDefaults,
-  // If even the initial draw takes this long to present, reuse that frame.
-  // Set to Infinity to always run the full 3D expansion.
-  slowDrawMs: 240,
+  // Reuse the prepared frame when the median GPU draw exceeds this budget.
+  // Low profile always reuses the prepared image.
+  slowDrawMs: 95,
+};
+// Reuse the first-paint copy so a host can change both messages in index.html.
+export const brandName =
+  document.querySelector(".first .brand")?.textContent?.trim() || "Orbital";
+const initialStatus = document.querySelector<HTMLElement>(
+  ".first .opening-status",
+);
+export const openingStatus = {
+  visible: !initialStatus?.hidden,
+  loading: initialStatus?.textContent?.trim() || "Loading universe…",
+  entering: initialStatus?.dataset.entering || "Entering universe…",
 };
 const seen = "orbital.big-bang.seen";
 
@@ -85,9 +96,6 @@ export function Opening({
     <section className="opening" aria-label="Opening the star system">
       <canvas ref={surface} aria-hidden="true" />
       <div className="heartbeat" aria-hidden="true" />
-      <span className="opening-status" role="status">
-        {ready ? "Entering the star system" : "Preparing the star system"}
-      </span>
       <div className="opening-actions">
         {opening.allowSkip && (
           <button

@@ -85,7 +85,7 @@ test("keyboard Skip after the first draw preserves the deep link and reload repl
   page: p,
 }) => {
   await open3D(p, "/#/world/halo");
-  await expect(p.getByRole("status")).toHaveText("Entering the star system", {
+  await expect(p.getByRole("status")).toHaveText("Entering universe…", {
     timeout: 20000,
   });
   await p.keyboard.press("Escape");
@@ -222,7 +222,7 @@ test("the flare waits for GPU completion, even after every map loads", async ({
     "data-phase",
     "hold",
   );
-  await expect(p.getByRole("status")).toHaveText("Preparing the star system");
+  await expect(p.getByRole("status")).toHaveText("Loading universe…");
   await button(p, "Skip").click();
   await state(p, "loading");
   await p.evaluate(() => {
@@ -244,5 +244,111 @@ test("a failed GPU fence allows a clean retry", async ({ page: p }) => {
   await open3D(p, "/");
   await state(p, "failed");
   await button(p, "Retry 3D").click();
+  await state(p, "ready");
+});
+
+test("the first HTML, charge, reveal and interactive view keep one brand position", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 });
+  let start!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  await p.route("**/src/main.tsx*", async (route) => {
+    await gate;
+    await route.continue();
+  });
+  const release = await holdMap(p);
+  await p.goto("/?quality=low", { waitUntil: "commit" });
+  const brand = p.locator(".brand");
+  const message = p.getByRole("status");
+  await expect(p.locator(".first .brand")).toBeVisible();
+  await expect(message).toHaveText("Loading universe…");
+  const initial = await brand.boundingBox();
+  start();
+  await state(p, "opening");
+  await expect(brand).toBeDisabled();
+  await expect(message).toBeVisible();
+  expect(await brand.boundingBox()).toEqual(initial);
+  release();
+  await expect(message).toHaveText("Entering universe…", { timeout: 25000 });
+  const scene = p.locator('canvas[data-expansion="composite"]');
+  await expect(scene).toBeVisible({ timeout: 25000 });
+  await expect(scene).toHaveCSS("mask-image", "none");
+  const box = (await scene.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(390);
+  expect(box.height).toBeGreaterThanOrEqual(844);
+  expect(await brand.boundingBox()).toEqual(initial);
+  await expect(message).toHaveCSS("opacity", "0");
+  await state(p, "ready");
+  expect(await brand.boundingBox()).toEqual(initial);
+  await expect(brand).toBeEnabled();
+  await expect(p.locator("canvas")).toHaveCSS("opacity", "1");
+  await expect(p.locator("canvas")).toHaveCSS("transform", "none");
+});
+
+test("slow completed draws lower resolution and gate the flash on the replacement frame", async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 400, height: 700 });
+  await p.addInitScript(() => {
+    const proto = WebGL2RenderingContext.prototype;
+    const original = proto.clientWaitSync;
+    const seen = new Map<WebGLSync, number>();
+    proto.clientWaitSync = function (sync, flags, timeout) {
+      const now = performance.now();
+      if (!seen.has(sync)) seen.set(sync, now);
+      if (now - seen.get(sync)! < 115) return this.TIMEOUT_EXPIRED;
+      if (
+        this.canvas.width === 200 &&
+        !document.body.dataset.releaseReplacement
+      ) {
+        document.body.dataset.replacement = "pending";
+        return this.TIMEOUT_EXPIRED;
+      }
+      return original.call(this, sync, flags, timeout);
+    };
+  });
+  await p.goto("/?quality=low");
+  await expect(p.locator("body")).toHaveAttribute(
+    "data-replacement",
+    "pending",
+    { timeout: 25000 },
+  );
+  await expect(p.locator(".opening canvas")).toHaveAttribute(
+    "data-phase",
+    "hold",
+  );
+  await p.evaluate(() => {
+    document.body.dataset.releaseReplacement = "yes";
+  });
+  const canvas = p.locator('canvas[data-expansion="composite"]');
+  await expect(canvas).toHaveAttribute("width", "200");
+  await button(p, "Skip").click();
+  await state(p, "ready");
+  await expect(p.locator("canvas")).toHaveCSS("mask-image", "none");
+});
+
+test("host copy and the optional visual status come from the first HTML", async ({
+  page: p,
+}) => {
+  await p.route("**/?quality=low", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace('class="opening-status"', 'hidden class="opening-status"')
+      .replace("Loading universe…", "Preparing orbit")
+      .replace("Entering universe…", "Welcome aboard");
+    await route.fulfill({ response, body });
+  });
+  const release = await holdMap(p);
+  await p.goto("/?quality=low");
+  await state(p, "opening");
+  const message = p.getByRole("status");
+  await expect(message).toHaveText("Preparing orbit");
+  await expect(message).toHaveCSS("clip-path", "inset(50%)");
+  release();
+  await expect(message).toHaveText("Welcome aboard", { timeout: 25000 });
+  await button(p, "Skip").click();
   await state(p, "ready");
 });

@@ -9,6 +9,7 @@
       content="Explore a three-dimensional star system. Look around, fly between planets and inspect their surfaces from orbit."
     />
     <link rel="icon" href="/orbit.svg" />
+    <link rel="stylesheet" href="/src/explorer/explorer.css" />
     <title>Orbital Space Engine</title>
     <style>
       body {
@@ -50,8 +51,38 @@
     </style>
   </head>
   <body>
+    <!-- One mark for the first HTML and the interactive Home button. -->
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <defs>
+        <path
+          id="orbital-mark"
+          d="M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 11C-7 23 15 16 21 8c2-3 0-3-3-2"
+        />
+      </defs>
+    </svg>
     <div id="root">
       <main class="first" aria-label="Opening the star system">
+        <!-- The explorer reads this copy before React replaces the first paint.
+             Add hidden to the status span to hide both messages visually. -->
+        <header class="opening-header">
+          <span class="brand">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+            >
+              <use href="#orbital-mark"></use>
+            </svg>
+            Orbital
+          </span>
+          <span
+            class="opening-status"
+            role="status"
+            data-entering="Entering universe…"
+            >Loading universe…</span
+          >
+        </header>
         <div class="seed"></div>
         <noscript
           >Enable JavaScript for the interactive map or its simple

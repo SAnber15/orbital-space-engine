@@ -15,18 +15,15 @@ export function drawOpeningScene(
   if (el.dataset.expansion === "scene")
     e.setExpansion(progress, openingSettings);
   else if (progress < 1) {
-    const scale = 1 - (1 - progress) ** 3;
-    const edge = Math.max(0, (progress - 0.68) / 0.32);
-    el.style.transform = "scale(" + scale + ")";
-    el.style.maskImage =
-      "radial-gradient(ellipse closest-side, black " +
-      (51 + 95 * edge) +
-      "%, transparent " +
-      (100 + 98 * edge) +
-      "%)";
+    // Push outward with the flash, then gently settle onto the exact
+    // camera framing. The prepared image always covers all four edges.
+    const push = 0.55 * progress * (1 - progress) ** 3;
+    const t = Math.min(1, progress / 0.26);
+    el.style.transform = "scale(" + (1 + push) + ")";
+    el.style.opacity = String(t * t * (3 - 2 * t));
   } else {
     el.style.transform = "";
-    el.style.maskImage = "";
+    el.style.opacity = "";
   }
   if (progress === 1) delete el.dataset.expansion;
 }

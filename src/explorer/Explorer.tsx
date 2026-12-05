@@ -18,7 +18,7 @@ import {
 import { preference, mountScene } from "./mountScene";
 import { Controls } from "./Controls";
 import type { Target, Mode } from "../engine/navigation";
-import { Opening, shouldOpen } from "./Opening";
+import { brandName, Opening, openingStatus, shouldOpen } from "./Opening";
 import { DestinationList } from "./DestinationList";
 import { drawOpeningScene } from "./openingScene";
 import { Icon } from "../Icon";
@@ -259,7 +259,8 @@ export function Explorer() {
     const visibility = () => {
       if (document.hidden) e.pause();
       else {
-        e.setReduced(reduced || showingOpening);
+        // Freezing the scene for the opening must retain its measured budget.
+        e.setReduced(reduced || showingOpening, showingOpening && !reduced);
         e.invalidate();
         e.play();
       }
@@ -426,16 +427,38 @@ export function Explorer() {
             </span>
           </button>
         ))}
-      {!hidden && (ready || simple) && (
-        <header>
+      {!hidden && (
+        <header className={showingOpening ? "opening-header" : undefined}>
           <button
             className="brand"
-            aria-label="Orbital system overview"
+            disabled={!ready && !simple}
+            aria-label={brandName + " system overview"}
             onClick={home}
           >
-            <Icon name="orbit" />
-            Orbital
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+            >
+              <use href="#orbital-mark" />
+            </svg>
+            {brandName}
           </button>
+          {showingOpening && (
+            <span
+              className={
+                openingStatus.visible
+                  ? "opening-status"
+                  : "opening-status sr-only"
+              }
+              role="status"
+            >
+              {status === "ready"
+                ? openingStatus.entering
+                : openingStatus.loading}
+            </span>
+          )}
           {ready && (
             <nav aria-label="View controls">
               <button

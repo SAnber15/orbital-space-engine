@@ -146,7 +146,11 @@ export async function mountScene({
     e.setReduced(preference().matches);
     e.snap(read());
     const warm = !!el.parentElement?.querySelector(".opening");
-    const drawMs = await e.prepare(abort.signal, warm && e.profile !== "low");
+    const drawMs = await e.prepare(
+      abort.signal,
+      warm && e.profile !== "low",
+      warm,
+    );
     abort.signal.throwIfAborted();
     slowDraw.current =
       e.profile === "low" || drawMs > openingSettings.slowDrawMs;

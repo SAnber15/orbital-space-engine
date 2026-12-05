@@ -6,8 +6,6 @@ const paths = {
   play: "M6 4v16l13-8Z",
   globe:
     "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M2 12h20M12 2c6 6 6 14 0 20-6-6-6-14 0-20",
-  orbit:
-    "M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0M5 11C-7 23 15 16 21 8c2-3 0-3-3-2",
   pin: "M12 1v5m0 12v5M1 12h5m12 0h5M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0",
 };
 export function Icon({ name }: { name: keyof typeof paths }) {

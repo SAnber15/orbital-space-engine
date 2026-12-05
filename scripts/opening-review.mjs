@@ -49,7 +49,7 @@ async function visit(
       if (mode) window.openingMode = mode;
       if (
         document.querySelector(".opening-status")?.textContent ===
-        "Entering the star system"
+        "Entering universe…"
       )
         mark("firstDraw");
       if (document.querySelector("main[data-state=ready]")) mark("controls");
