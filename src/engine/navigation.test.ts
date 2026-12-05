@@ -472,3 +472,27 @@ it("releases inspection on pullback and keeps ring approaches outside the rings"
     clearance(n.body!),
   );
 });
+
+it("keeps a drag during orbit recentering continuous and outside the globe", () => {
+  const n = new Navigation(system, 1.6);
+  n.snap("ember", true);
+  n.rotate(1.7, 0.2);
+  n.tick(1);
+  n.setMode("orbit");
+  n.tick(0.03);
+  const before = n.pose;
+  n.rotate(0.24, 0.1);
+  expect(n.pose).toEqual(before);
+  const b = n.body!,
+    center = new Vector3(...b.center);
+  let turned = false;
+  for (let i = 0; i < 80; i++) {
+    const prior = n.pose;
+    n.tick(1 / 120);
+    expect(n.pose.eye.distanceTo(center)).toBeGreaterThan(clearance(b));
+    const angle = n.pose.rotation.angleTo(prior.rotation);
+    expect(angle).toBeLessThan(0.4);
+    if (i > 25 && angle > 0.0001) turned = true;
+  }
+  expect(turned).toBe(true);
+});

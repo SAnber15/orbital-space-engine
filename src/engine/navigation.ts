@@ -266,12 +266,16 @@ export class Navigation {
     }
   }
   private takeControl() {
+    if (this.framing && this.mode === "orbit") {
+      // Keep input queued while settling onto the pivot. Snapping to the
+      // centered pose here used to cut across the last part of a recenter.
+      this.frame.copy(this.centered?.rotation ?? this.framing.to.rotation);
+      this.drift = false;
+      return;
+    }
     if (this.framing) {
-      // An orbit turn needs the centered pivot even if a mode change is
-      // interrupted. A free look can continue from any intermediate pose.
-      if (this.mode === "orbit") this.pose = this.framing.to;
       this.framing = null;
-      this.frame.copy(this.centered?.rotation ?? this.pose.rotation);
+      this.frame.copy(this.pose.rotation);
     }
     if (this.drift) this.frame.copy(this.pose.rotation);
     if (
@@ -312,14 +316,33 @@ export class Navigation {
     }
     if (this.framing) {
       const shot = this.framing;
-      shot.elapsed += dt;
+      const steering = this.dx || this.dy || this.zoomDelta;
+      shot.elapsed += dt * (steering ? 2 : 1);
       const t = MathUtils.smoothstep(
         shot.elapsed,
         0,
         cameraSettings.reframeSeconds,
       );
+      const eye = shot.from.eye.clone().lerp(shot.to.eye, t);
+      if (this.pivot && t > 0 && t < 1) {
+        // Follow the orbital arc. A straight chord between two low camera
+        // positions can dip through the surface even when both ends are safe.
+        const center = new Vector3(...this.pivot.center);
+        const a = shot.from.eye.clone().sub(center);
+        const b = shot.to.eye.clone().sub(center);
+        const radius = MathUtils.lerp(a.length(), b.length(), t);
+        const turn = new Quaternion().setFromUnitVectors(
+          a.normalize(),
+          b.normalize(),
+        );
+        eye
+          .copy(a)
+          .applyQuaternion(new Quaternion().slerp(turn, t))
+          .multiplyScalar(radius)
+          .add(center);
+      }
       this.pose = {
-        eye: shot.from.eye.clone().lerp(shot.to.eye, t),
+        eye,
         rotation: shot.from.rotation.clone().slerp(shot.to.rotation, t),
         fov: MathUtils.lerp(shot.from.fov, shot.to.fov, t),
       };
