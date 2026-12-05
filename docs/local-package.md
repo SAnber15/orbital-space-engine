@@ -1,10 +1,10 @@
-# Orbital Space Engine
+# Embed Orbital Space Engine
 
-The package contains the WebGL 2 renderer, camera, optional opening, original maps and TypeScript declarations. It uses Three.js as a peer dependency. React is only used by the example explorer.
+Orbital runs in a WebGL 2 browser. Your app serves static files, calls JavaScript methods and subscribes to events. The package includes TypeScript declarations, the example system, its maps and an optional cinematic opening. Three.js is a peer dependency.
 
-## Install from a checkout
+## Install a local build
 
-From the engine repository, build the package and create an archive.
+From a checkout, create the private archive.
 
 ```sh
 npm ci
@@ -12,45 +12,94 @@ npm run build:engine
 npm pack ./dist-engine --offline
 ```
 
-In a second browser project, install the archive using its actual path. For the current preview, the command is `npm install three@0.187.0 /path/to/orbital-space-engine-6.0.0-preview.1.tgz`.
+In your browser project, install the resulting file. Replace the path with your own.
 
-Serve the installed `node_modules/orbital-space-engine/art/` contents at `/art/`. In a new Vite project, copy the directory into `public/art/`. If that directory already exists, check for filename conflicts first. The browser must be able to load the configured map URLs.
-
-## Mount on a canvas
-
-Give the canvas a CSS size and `touch-action: none`. The following module opens the supplied system. Keep the returned cleanup and call it when leaving the view.
-
-```ts
-import { SpaceEngine, bindInput, system } from "orbital-space-engine";
-
-export async function mount(canvas: HTMLCanvasElement, signal: AbortSignal) {
-  const engine = await SpaceEngine.open(canvas, system, signal);
-  const size = new ResizeObserver(() =>
-    engine.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio)
-  );
-  size.observe(canvas);
-  const release = bindInput(canvas, engine.nav, (x, y) => {
-    const id = engine.pick(x, y);
-    if (id) engine.travel(id);
-  }, () => engine.invalidate(), (x, y) => {
-    const hit = engine.surfaceAt(x, y);
-    if (hit) engine.inspect(hit.id, hit.direction);
-  });
-  engine.setReduced(matchMedia("(prefers-reduced-motion: reduce)").matches);
-  engine.play();
-  return () => {
-    release();
-    size.disconnect();
-    engine.dispose();
-  };
-}
+```sh
+npm install three@0.187.0 /path/to/orbital-space-engine-6.1.0-rc.1.tgz
 ```
 
-The example enables single-click travel and double-click or double-tap inspection. Provide keyboard controls in your host. Pass the center of the canvas in viewport coordinates to `surfaceAt` for a keyboard equivalent. Call `engine.travel(id)` to return to wide orbit. Use `engine.cancel()` or `engine.skip()` during travel.
+Serve the contents of `node_modules/orbital-space-engine/art/`, including `compact/`, at `/art/`. In a fresh Vite app, copy that directory into `public/art/`. If your site already uses that path, choose another directory and pass it as `assetBase`. This option remaps URLs starting with `/art/` only. Allow cross-origin reads if you host maps on a different origin.
 
-The default transfer takes 3 seconds and a view change on the same body takes 1.5 seconds. Override either per instance with the fifth argument, for example `SpaceEngine.open(canvas, system, signal, events, { travel: { transferSeconds: 4 } })`. The main package exports `travelSettings`, `cameraSettings`, `inputSettings`, `renderSettings`, `qualitySettings` and `openingDefaults`. Read `engine.renderStats` after drawing to inspect cost.
+The repository includes a complete two-file example in `examples/embedded/` using `/maps/`. Run `npm run test:install` from the checkout to create a fresh temporary app, install the archive, check its types, build it and drive it in Chromium. The command prints the temporary directory. Run `npx vite` there to try that example.
 
-Catch startup failures and provide alternatives in the host. Pass an events object as the fourth argument to receive progress, projected markers, arrivals and graphics errors. For your own clock, omit `play()` and call `advance(secondsSincePreviousFrame)`. The engine owns camera transforms. Your project owns its UI, history, gameplay and any additional scene objects.
+## Mount a view
+
+Give the container a height. The promise resolves after the initial frame completes on the GPU. Catch rejection and offer an alternative if maps or graphics are unavailable.
+
+```html
+<div id="universe" style="height: 75svh"></div>
+<output id="selection"></output>
+```
+
+```ts
+import { createOrbitalEngine, system } from "orbital-space-engine";
+
+const label = document.querySelector("output")!;
+const space = await createOrbitalEngine({
+  container: document.querySelector<HTMLElement>("#universe")!,
+  universe: system,
+  controls: true,
+  interface: true,
+  quality: "auto",
+});
+
+space.on("planetArrived", planet => { label.textContent = planet.name });
+space.on("landmarkSelected", site => { label.textContent = site.name });
+space.on("home", () => { label.textContent = "" });
+space.on("error", () => { label.textContent = "Graphics unavailable" });
+
+space.visitLandmark("ember", "atlas");
+// When removing the view, call space.dispose().
+```
+
+The optional toolbar provides a destination and landmark picker, Home, orbit presets, Skip and Cancel. Set `interface: false` (the default) to supply your own UI. The full React explorer demonstrates overlays, browser history, the opening and Simple view separately.
+
+### Mount options
+
+| Option | Behavior |
+| --- | --- |
+| `container` | Required element with a nonzero CSS size. The mount appends its own child and leaves siblings intact. |
+| `universe`, `initialPlanet` | Use your own validated system and optionally start in a named wide orbit. Defaults to the example system at Home. |
+| `controls` | Defaults to true. Drag, pinch, wheel, click and double-tap on the canvas. Focus it for arrows, plus/minus, I, Home, S and Escape. Disable to own input. |
+| `interface` | Show the small native toolbar independently of canvas input. |
+| `quality` | `auto`, `low`, `medium` or `high`. All allow adaptive resolution. Remount to change asset budgets. |
+| `softwareRendering` | Defaults to `"allow"`. Recognized CPU renderers use Low in auto mode. Pass `"reject"` to catch `SoftwareRendererError` before map fetches and offer your own fallback. Detection depends on browser support. |
+| `assetBase` | URL of the art directory. Defaults to `/art/`. |
+| `travel` | Override `transferSeconds` (3) or `localSeconds` (1.5). |
+| `reducedMotion` | Defaults to following the system preference live. Instant arrivals and idle rendering on demand. |
+| `signal` | Abort during setup or later to tear down the view. |
+| `onProgress(loaded, total)` | Decoded map count. Shader setup and GPU work still follow. |
+| `onFrame(frame)` | Optional projected world and landmark markers, travel progress, distance and altitude. Copy any values you keep. The engine reuses frame data and skips projection without a subscriber. |
+
+### Navigation and events
+
+- Call `travelTo("ember")`, `travelTo("halo", "low")`, `visitLandmark("ember", "atlas")` or `goHome()`. One trip runs at a time. A rejected command returns false. Use `cancel()` to return to departure or `skip()` to finish an active flight.
+- Use `inspectAt(clientX, clientY)` with viewport coordinates, `setMode("look" | "orbit")`, `rotate(dx, dy)` in radians and `zoom(logFactor)` with positive values to pull back.
+- Read `state` on mount. It includes planet, landmark, view, mode, reduced motion, travel status and requested destination. Subscribe to `change` for subsequent transitions. The initial mount has no arrival event.
+- `travelStarted` and `travelCancelled` carry the requested planet and optional landmark. A null planet means Home. A cancelled trip sends no arrival.
+- `planetArrived` carries the body after a completed destination draw, including local moves, Skip and reduced motion. For a site, `landmarkSelected` follows with the landmark fields and its `planet` ID. Use this event to open content. Returning home emits `home`.
+- `on(name, callback)` returns an unsubscribe function. A runtime graphics failure emits `error` and disposes the view. Remount to retry. `dispose()` emits `disposed` once, detaches listeners, releases the owned canvas and stops the loop. Rendering pauses while hidden or off screen.
+
+## Own the render loop
+
+For diagnostics use `space.engine.renderStats`. Send navigation through the mounted controller to preserve event ordering. For a custom clock or full scene ownership use the lower-level `SpaceEngine` directly.
+
+```ts
+import { SpaceEngine, system } from "orbital-space-engine";
+
+const engine = await SpaceEngine.open(canvas, system, signal, events, {
+  travel: { transferSeconds: 4 },
+  quality: "auto",
+});
+engine.resize(canvas.clientWidth, canvas.clientHeight, devicePixelRatio);
+engine.snap("ember");
+await engine.prepare(signal);
+engine.play();
+```
+
+Supply your canvas, abort signal and callbacks (`progress`, `frame`, `arrived`, `failed`). Observe resize, visibility and motion preferences in the host. Bind input with `bindInput` or send your own commands. For manual stepping omit `play()` and call `advance(elapsedSeconds)`. Detach listeners and call `engine.dispose()` on teardown. Pass true only if you own the canvas and want to lose its context.
+
+## Configure worlds
 
 A moon can specify an existing `parentId`. Its center uses the same absolute coordinates as a planet. A body selects a base surface and can override `features`. For example, use `surface: "ice"` with `features: { rings: { debris: false }, clouds: { coverage: 0.37 }, relief: 1.3, microRelief: "/art/ice-relief.webp" }`. Use `validateSystem` before opening and `resolvePlanet` to inspect the merged options. Reopen to replace the system. The repository includes an optional extra world and integration tests.
 
@@ -75,7 +124,8 @@ const opening = playBigBang(overlayCanvas, {
 // In the engine progress callback
 opening.update(loaded / total, false);
 
-// After selecting the initial pose and successfully calling engine.advance(0)
+// After selecting the initial pose, with the scene covered
+await engine.prepare(signal, true);
 engine.play();
 opening.update(1, true);
 ```
@@ -97,3 +147,8 @@ Remove the overlay in `dismissOverlay`. For Skip, call `opening.dispose()` and d
 The host uses `enabled`, `allowSkip` and `playOnEveryVisit` for its UI and replay policy. The standalone renderer adds no opening unless the host opts in.
 
 All configured bodies take part automatically. Rings, atmosphere and debris inherit their parent's motion. For custom objects, pass `objects: [stationGroup]` in the second argument to `setExpansion`. Supply centered, transformable groups directly under `engine.scene` and omit descendants. To vary one group's pace, supply `speedFor: root => root === stationGroup ? 0.7 : 1`. Keep navigation inactive until the shot ends.
+
+
+## License
+
+MIT covers the original code and artwork. Keep LICENSE and applicable third-party notices with redistributed copies.

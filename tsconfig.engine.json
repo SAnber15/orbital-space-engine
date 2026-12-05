@@ -10,5 +10,6 @@
     "rootDir": "src/engine",
     "outDir": "dist-engine"
   },
-  "include": ["src/engine/index.ts", "src/engine/intro.ts"]
+  "include": ["src/engine/**/*.ts"],
+  "exclude": ["src/engine/**/*.test.ts"]
 }

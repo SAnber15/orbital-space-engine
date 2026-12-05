@@ -26,3 +26,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Verify the packaged renderer in a blank page
         run: npm run test:engine
+      - name: Install the archive in a separate browser app
+        run: npm run test:install
